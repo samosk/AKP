@@ -1,9 +1,16 @@
+import { AppStack } from '@/components/app-stack';
 import { Stack } from 'expo-router';
 
 export default function RootLayout() {
   return (
-    <Stack>
-      <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-    </Stack>
+    <AppStack screenOptions={{ headerShown: false }}>
+      <Stack.Screen name="(tabs)" />
+      <Stack.Screen
+        name="projectList"
+        options={{
+          headerShown: false,
+        }}
+      />
+    </AppStack>
   );
 }
