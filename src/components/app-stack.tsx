@@ -1,16 +1,16 @@
-import { Stack } from 'expo-router';
-import type { ComponentProps } from 'react';
+import { Stack } from "expo-router";
+import type { ComponentProps } from "react";
 
-import { BackButton } from '@/components/back-button';
+import { BackButton } from "@/components/buttons/back-button";
 
 export function AppStack(props: ComponentProps<typeof Stack>) {
-    return (
-        <Stack
-            screenOptions={{
-                headerShadowVisible: false,
-                headerLeft: ({ canGoBack }) => (canGoBack ? <BackButton /> : null),
-            }}
-            {...props}
-        />
-    );
+  return (
+    <Stack
+      screenOptions={{
+        headerShadowVisible: false,
+        headerLeft: ({ canGoBack }) => (canGoBack ? <BackButton /> : null),
+      }}
+      {...props}
+    />
+  );
 }

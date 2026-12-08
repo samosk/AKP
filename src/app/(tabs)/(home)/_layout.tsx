@@ -1,6 +1,6 @@
-import { AppStack } from '@/components/app-stack';
-import { BackButton } from '@/components/back-button';
-import { Stack } from 'expo-router';
+import { AppStack } from "@/components/app-stack";
+import { BackButton } from "@/components/buttons/back-button";
+import { Stack } from "expo-router";
 
 export default function HomeLayout() {
   return (
@@ -9,21 +9,21 @@ export default function HomeLayout() {
       <Stack.Screen
         name="viewRoomPage"
         options={{
-          title: '',
+          title: "",
           headerLeft: () => <BackButton />,
         }}
       />
       <Stack.Screen
         name="projectBudget"
         options={{
-          title: '',
+          title: "",
           headerLeft: () => <BackButton />,
         }}
       />
       <Stack.Screen
         name="roomBudget"
         options={{
-          title: '',
+          title: "",
           headerLeft: () => <BackButton />,
         }}
       />
