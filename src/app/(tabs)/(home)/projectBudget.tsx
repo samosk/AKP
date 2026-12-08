@@ -1,4 +1,5 @@
 import { Screen } from '@/components/screen';
+import React from 'react';
 import { Text } from 'react-native';
 
 export default function ProjectBudgetScreen() {
