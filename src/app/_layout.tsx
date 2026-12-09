@@ -1,16 +1,36 @@
 import { AppStack } from '@/components/app-stack';
+import { supabase } from '@/lib/supabase';
+import { Session } from '@supabase/supabase-js';
 import { Stack } from 'expo-router';
+import { useEffect, useState } from 'react';
 
 export default function RootLayout() {
+  const [session, setSession] = useState<Session | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    supabase.auth.getSession().then(({ data: { session } }) => {
+      setSession(session);
+      setLoading(false);
+    });
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((_event, session) => setSession(session));
+    return () => subscription.unsubscribe();
+  }, []);
+
+  if (loading) return null; // or a splash/spinner
+
   return (
     <AppStack screenOptions={{ headerShown: false }}>
-      <Stack.Screen name="(tabs)" />
-      <Stack.Screen
-        name="projectList"
-        options={{
-          headerShown: false,
-        }}
-      />
+      <Stack.Protected guard={!!session}>
+        <Stack.Screen name="(tabs)" />
+        <Stack.Screen name="projectList" />
+      </Stack.Protected>
+      <Stack.Protected guard={!session}>
+        <Stack.Screen name="login" />
+        <Stack.Screen name="signup" />
+      </Stack.Protected>
     </AppStack>
   );
 }
