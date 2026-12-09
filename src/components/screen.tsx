@@ -15,7 +15,8 @@ const styles = StyleSheet.create({
   container: { flex: 1, alignItems: 'center' },
   safeArea: {
     flex: 1,
-    paddingHorizontal: Spacing.four,
+	width: '100%',
+    paddingHorizontal: Spacing.three,
     alignItems: 'center',
     justifyContent: 'center',
     gap: Spacing.three,
