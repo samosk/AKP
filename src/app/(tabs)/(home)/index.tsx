@@ -1,8 +1,9 @@
-import { Text, View } from 'react-native';
+import { Alert, Button, Text, View } from 'react-native';
 
 import ProfilePics from '@/components/buttons/profile-pics';
 import { NavButton } from '@/components/nav-button';
 import { Screen } from '@/components/screen';
+import { supabase } from '@/lib/supabase';
 
 const testImages = [
   { uri: 'https://i.pravatar.cc/150?img=47' },
@@ -11,6 +12,10 @@ const testImages = [
 ];
 
 export default function HomeScreen() {
+  async function handleLogout() {
+    const { error } = await supabase.auth.signOut();
+    if (error) Alert.alert('Kunde inte logga ut', error.message);
+  }
   return (
     <Screen>
       <Text style={{ fontSize: 25 }}>
@@ -54,6 +59,7 @@ export default function HomeScreen() {
         />
 
       </View>
+      <Button title="Log out" onPress={handleLogout} />
 
     </Screen>
   );
