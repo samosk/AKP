@@ -33,7 +33,7 @@ export default function HomeScreen() {
 				scope="project"
 				budget={150000}
 				spent={65000}
-				planned={70000}
+				planned={22000}
 				sold={5000}
 				onPress={() => router.push('/projectBudget')}
 			/>
