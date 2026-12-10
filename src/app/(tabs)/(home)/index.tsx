@@ -4,6 +4,7 @@ import ProfilePics from '@/components/buttons/profile-pics';
 import { BudgetCard } from '@/components/cards/budget-card';
 import { NavButton } from '@/components/nav-button';
 import { Screen } from '@/components/screen';
+import { ThemedText } from '@/components/themed-text';
 import { supabase } from '@/lib/supabase';
 import { useRouter } from 'expo-router';
 
@@ -22,9 +23,9 @@ export default function HomeScreen() {
 	}
 	return (
 		<Screen scroll={true}>
-			<Text>
+			<ThemedText type="title">
 				Helloing, här startar appen (Projektsidan)
-			</Text>
+			</ThemedText>
 
 
 			{/* Låtsasdata tills Supabase är inkopplat */}
