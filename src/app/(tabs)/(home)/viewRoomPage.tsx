@@ -16,7 +16,7 @@ export default function ViewRoomScreen() {
         scope="room"
         budget={42000}
         spent={12000}
-        planned={15000}
+        planned={5000}
         sold={2000}
         onPress={() => router.push('/roomBudget')}
       />
