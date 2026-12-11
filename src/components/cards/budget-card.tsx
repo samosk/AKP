@@ -57,9 +57,9 @@ function Fill({ kind }: { kind: SegmentKind }) {
   return (
     <Svg width="100%" height="100%" style={StyleSheet.absoluteFill}>
       <Defs>
-        <Pattern id="stripes" patternUnits="userSpaceOnUse" width={8} height={8} patternTransform="rotate(45)">
+        <Pattern id="stripes" patternUnits="userSpaceOnUse" width={8} height={8} patternTransform="rotate(0)">
           <Rect width={8} height={8} fill={color} />
-          <Rect width={3} height={8} fill={colors.white} />
+          <Rect width={3} height={8} fill={colors.backgroundSelected} />
         </Pattern>
       </Defs>
       <Rect width="100%" height="100%" fill="url(#stripes)" />
