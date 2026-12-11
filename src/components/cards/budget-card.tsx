@@ -7,6 +7,8 @@ const colors = Colors.light;
 
 export type BudgetCardProps = {
   scope: 'project' | 'room';
+  title?: string; // t.ex. rummets namn i stället för "Rumsbudget"
+  accentColor?: string; // kant till vänster, samma färg som i cirkeldiagrammet
   budget: number | null; // både projects.budget och rooms.budget kan vara tomma
   spent: number; // köpta produkter + färdiga tjänster
   planned: number; // favoritprodukter + planerade tjänster
@@ -17,11 +19,11 @@ export type BudgetCardProps = {
 // Alla färger och namn på ett ställe, så att paletten är lätt att byta
 const segmentStyles = {
   sold: { label: 'Sålt', color: colors.green, striped: false },
-  spent: { label: 'Spenderat', color: colors.orange, striped: false },
-  planned: { label: 'Estimerat', color: colors.orange, striped: true },
-  remaining: { label: 'Kvar', color: colors.pink, striped: false },
-  over: { label: 'Över budget', color: colors.blue, striped: false },
-  overPlanned: { label: 'Estimerat över budget', color: colors.blue, striped: true },
+  spent: { label: 'Spenderat', color: colors.blue, striped: false },
+  planned: { label: 'Estimerat', color: colors.blue, striped: true },
+  remaining: { label: 'Kvar', color: colors.backgroundSelected, striped: false },
+  over: { label: 'Över budget', color: colors.orange, striped: false },
+  overPlanned: { label: 'Estimerat över budget', color: colors.orange, striped: true },
 } as const;
 
 type SegmentKind = keyof typeof segmentStyles;
@@ -30,7 +32,7 @@ const formatKr = (value: number) => `${Math.round(value).toLocaleString('sv-SE')
 
 /**
  * Delar upp stapeln. Ordning: sålt | spenderat | estimerat | kvar | (budgetgräns) | över budget.
- * Budgeten börjar efter det sålda och slutar vid sin gräns. Allt över gränsen blir blått.
+ * Budgeten börjar efter det sålda och slutar vid sin gräns. Allt över gränsen blir orange.
  */
 function getSegments(budget: number, spent: number, planned: number, sold: number) {
   const spentWithin = Math.min(spent, budget);
@@ -48,63 +50,27 @@ function getSegments(budget: number, spent: number, planned: number, sold: numbe
   };
 }
 
-/**
- * Fill är en separat komponent, så att vi kan använda Svg för de
- * diagonala strecken utan att hela kortet blir en SVG.
- * Just nu är det bara stående streck som ska bytas ut senare. 
- */  
 function Fill({ kind }: { kind: SegmentKind }) {
   const { color, striped } = segmentStyles[kind];
-
-  if (!striped) {
-    return (
-      <View
-        style={[
-          StyleSheet.absoluteFill,
-          { backgroundColor: color },
-        ]}
-      />
-    );
-  }
+  if (!striped) return <View style={[StyleSheet.absoluteFill, { backgroundColor: color }]} />;
 
   return (
-    <Svg
-      width="100%"
-      height="100%"
-      style={[StyleSheet.absoluteFill, { overflow: "hidden" }]}
-    >
+    <Svg width="100%" height="100%" style={StyleSheet.absoluteFill}>
       <Defs>
-        <Pattern
-          id="stripes"
-  		  patternUnits="userSpaceOnUse"
-  		  width={8}
-  		  height={8}
-  		  patternTransform="translate(0, 0) rotate(0)" // kraschar om man byter till -45
-        >
-          <Rect width={8} height={8} fill={colors.pink} />
-  		  <Rect width={4} height={8} fill={color} />
+        <Pattern id="stripes" patternUnits="userSpaceOnUse" width={8} height={8} patternTransform="rotate(45)">
+          <Rect width={8} height={8} fill={color} />
+          <Rect width={3} height={8} fill={colors.white} />
         </Pattern>
       </Defs>
-
-      {/* Rosa bas */}
-      <Rect
-        width="100%"
-        height="100%"
-        fill={colors.pink}
-      />
-
-      {/* Diagonala färgade streck */}
-      <Rect
-        width="100%"
-        height="100%"
-        fill="url(#stripes)"
-      />
+      <Rect width="100%" height="100%" fill="url(#stripes)" />
     </Svg>
   );
 }
 
-export function BudgetCard({ scope, budget, spent, planned, sold = 0, onPress }: BudgetCardProps) {
-  const title = scope === 'project' ? 'Projektbudget' : 'Rumsbudget';
+export function BudgetCard({
+  scope, title: customTitle, accentColor, budget, spent, planned, sold = 0, onPress,
+}: BudgetCardProps) {
+  const title = customTitle ?? (scope === 'project' ? 'Projektbudget' : 'Rumsbudget');
   const hasBudget = budget !== null && budget > 0;
 
   const remaining = hasBudget ? budget + sold - spent : 0;
@@ -125,7 +91,11 @@ export function BudgetCard({ scope, budget, spent, planned, sold = 0, onPress }:
           ? `${title}. Spenderat ${formatKr(spent)} av ${formatKr(budget)}. Estimerat ${formatKr(planned)}. Sålt ${formatKr(sold)}. ${remainingText}`
           : `${title}. Spenderat ${formatKr(spent)}. Ingen budget angiven`
       }
-      style={({ pressed }) => [styles.card, pressed && styles.pressed]}
+      style={({ pressed }) => [
+        styles.card,
+        accentColor ? { borderLeftWidth: 8, borderLeftColor: accentColor } : null,
+        pressed && styles.pressed,
+      ]}
     >
       <View style={styles.header}>
         <Text style={styles.label}>{title}</Text>
@@ -178,7 +148,7 @@ const styles = StyleSheet.create({
     padding: Spacing.three,
     gap: Spacing.one,
     backgroundColor: colors.white,
-    borderRadius: 10,
+    borderRadius: 8,
     boxShadow: '0px 1px 4px rgba(0, 0, 0, 0.12)',
   },
   pressed: { opacity: 0.7 },
@@ -187,7 +157,7 @@ const styles = StyleSheet.create({
   spent: { fontSize: 24, fontWeight: '700', color: colors.titleText },
   muted: { fontSize: 12, color: colors.textSecondary },
   bar: { flexDirection: 'row', height: 14, marginTop: Spacing.one },
-  segment: { flexBasis: 0, minWidth: 4, borderRadius: 10, overflow: 'hidden' },
+  segment: { flexBasis: 0, minWidth: 4, borderRadius: 4, overflow: 'hidden' },
   gap: { marginLeft: 2 },
   limit: { width: 3, marginLeft: 2, borderRadius: 2, backgroundColor: colors.titleText },
   footer: { flexDirection: 'row', justifyContent: 'space-between' },
