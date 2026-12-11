@@ -34,7 +34,22 @@ export const Colors = {
   },
 } as const;
 
+// Hör till circle-chart
 export type ThemeColor = keyof typeof Colors.light & keyof typeof Colors.dark;
+
+export const ChartColors = [
+  Colors.light.yellow, // #fce42c
+  Colors.light.titleText, // #0A0f2f
+  Colors.light.pink, // #Fecccc
+  Colors.light.blue, // #1cadee
+  "#6A4C93", // lila
+  "#2A9D8F", // blågrön
+  "#8C5A2B", // brun
+  "#9AA0A6", // grå
+] as const;
+
+/** Färg för del nummer `index`. Börjar om från början om det finns fler delar än färger. */
+export const chartColor = (index: number) => ChartColors[index % ChartColors.length];
 
 export const Fonts = Platform.select({
   ios: {
