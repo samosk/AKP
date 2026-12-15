@@ -1,27 +1,62 @@
 import { BudgetOverview } from '@/components/budget-overview';
 import { Screen } from '@/components/screen';
+import { ThemedText } from '@/components/themed-text';
+import { useProjectBudget } from '@/hooks/use-budget';
 import { type BudgetPart } from '@/lib/budget';
+import { useProject } from '@/lib/project-context';
 import { useRouter } from 'expo-router';
+import { ActivityIndicator } from 'react-native';
 
-// Låtsasdata tills Supabase är inkopplat. Behåll sorteringen, färgerna följer ordningen.
-const rooms: BudgetPart[] = [
-  { id: '1', name: 'Kök', budget: 60000, spent: 42000, planned: 12000 },
-  { id: '2', name: 'Vardagsrum', budget: 40000, spent: 8000, planned: 15000 },
-  { id: '3', name: 'Badrum', budget: 35000, spent: 12000, planned: 9000 },
-  { id: '4', name: 'Sovrum', budget: 15000, spent: 3000, planned: 2000 },
-];
+const UNPLACED = 'unplaced';
 
 export default function ProjectBudgetScreen() {
   const router = useRouter();
+  const { projectId } = useProject();
+  const { data, loading, error } = useProjectBudget(projectId);
+
+  if (loading && !data) {
+    return (
+      <Screen>
+        <ActivityIndicator />
+      </Screen>
+    );
+  }
+
+  if (error || !data) {
+    return (
+      <Screen>
+        <ThemedText themeColor="textSecondary">
+          {error ? `Kunde inte hämta budgeten: ${error}` : 'Inget projekt är valt.'}
+        </ThemedText>
+      </Screen>
+    );
+  }
+
+  const parts: BudgetPart[] = data.rooms.map((room) => ({
+    id: room.id,
+    name: room.name,
+    budget: room.budget,
+    spent: room.spent,
+    planned: room.planned,
+    sold: room.sold,
+  }));
+
+  // Kostnader utan rum, t.ex. en tjänst som inte lagts i något rum än
+  if (data.unplaced.spent > 0 || data.unplaced.planned > 0) {
+    parts.push({ id: UNPLACED, name: 'Ej placerat', ...data.unplaced });
+  }
 
   return (
     <Screen scroll>
       <BudgetOverview
         scope="project"
-        budget={150000}
-        sold={5000}
-        parts={rooms}
-        onPartPress={() => router.push('/roomBudget')}
+        budget={data.budget}
+        sold={data.sold}
+        parts={parts}
+        onPartPress={(part) => {
+          if (part.id === UNPLACED) return;
+          router.push({ pathname: '/roomBudget', params: { roomId: part.id } });
+        }}
       />
     </Screen>
   );

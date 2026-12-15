@@ -60,6 +60,7 @@ export function BudgetOverview({ scope, budget, sold = 0, parts, onPartPress }: 
             budget={part.budget ?? null}
             spent={part.spent}
             planned={part.planned}
+            sold={part.sold}
             onPress={onPartPress ? () => onPartPress(part) : undefined}
           />
         ) : (
