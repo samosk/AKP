@@ -1,19 +1,39 @@
 import { BudgetOverview } from '@/components/budget-overview';
 import { Screen } from '@/components/screen';
-import { type BudgetPart } from '@/lib/budget';
-
-// Låtsasdata tills Supabase är inkopplat
-const categories: BudgetPart[] = [
-  { id: '1', name: 'Köksstomme', spent: 24000, planned: 6000 },
-  { id: '2', name: 'Vitvaror', spent: 10000, planned: 4000 },
-  { id: '3', name: 'Belysning', spent: 3000, planned: 1500 },
-  { id: '4', name: 'Tjänster', spent: 5000, planned: 12000 },
-];
+import { ThemedText } from '@/components/themed-text';
+import { useProjectBudget } from '@/hooks/use-budget';
+import { useProject } from '@/lib/project-context';
+import { useLocalSearchParams } from 'expo-router';
+import { ActivityIndicator } from 'react-native';
 
 export default function RoomBudgetScreen() {
+  const { roomId } = useLocalSearchParams<{ roomId?: string }>();
+  const { projectId } = useProject();
+  const { data, loading, error } = useProjectBudget(projectId);
+
+  if (loading && !data) {
+    return (
+      <Screen>
+        <ActivityIndicator />
+      </Screen>
+    );
+  }
+
+  const room = data?.rooms.find((candidate) => candidate.id === roomId);
+
+  if (error || !room) {
+    return (
+      <Screen>
+        <ThemedText themeColor="textSecondary">
+          {error ? `Kunde inte hämta budgeten: ${error}` : 'Rummet hittades inte.'}
+        </ThemedText>
+      </Screen>
+    );
+  }
+
   return (
     <Screen scroll>
-      <BudgetOverview scope="room" budget={60000} sold={2000} parts={categories} />
+      <BudgetOverview scope="room" budget={room.budget} sold={room.sold} parts={room.categories} />
     </Screen>
   );
 }
