@@ -1,4 +1,5 @@
 import { AppStack } from '@/components/app-stack';
+import { ProjectProvider } from '@/lib/project-context';
 import { supabase } from '@/lib/supabase';
 import { Session } from '@supabase/supabase-js';
 import { Stack } from 'expo-router';
@@ -22,16 +23,18 @@ export default function RootLayout() {
   if (loading) return null; // or a splash/spinner
 
   return (
-    <AppStack screenOptions={{ headerShown: false }}>
-      <Stack.Protected guard={!!session}>
-        <Stack.Screen name="(tabs)" />
-        <Stack.Screen name="projectList" />
-		<Stack.Screen name="addRoom" options={{ presentation: 'modal', headerShown: false }} />
-      </Stack.Protected>
-      <Stack.Protected guard={!session}>
-        <Stack.Screen name="login" />
-        <Stack.Screen name="signup" />
-      </Stack.Protected>
-    </AppStack>
+    <ProjectProvider userId={session?.user.id ?? null}>
+      <AppStack screenOptions={{ headerShown: false }}>
+        <Stack.Protected guard={!!session}>
+          <Stack.Screen name="(tabs)" />
+          <Stack.Screen name="projectList" />
+          <Stack.Screen name="addRoom" options={{ presentation: 'modal', headerShown: false }} />
+        </Stack.Protected>
+        <Stack.Protected guard={!session}>
+          <Stack.Screen name="login" />
+          <Stack.Screen name="signup" />
+        </Stack.Protected>
+      </AppStack>
+    </ProjectProvider>
   );
 }
