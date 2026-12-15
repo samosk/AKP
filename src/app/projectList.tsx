@@ -1,6 +1,8 @@
 import { ProjectCard } from '@/components/cards/project-card';
 import { NavButton } from '@/components/nav-button';
 import { Screen } from '@/components/screen';
+import { useProject } from '@/lib/project-context';
+import { useRouter } from 'expo-router';
 import { Text } from 'react-native';
 
 const testImages = [
@@ -9,6 +11,9 @@ const testImages = [
 ];
 
 export default function ProjectListScreen() {
+  const router = useRouter();
+  const { setProjectId } = useProject();
+
   return (
     <Screen>
       <Text style={{ fontSize: 25 }}>
@@ -26,7 +31,11 @@ export default function ProjectListScreen() {
         spent={42000}
         budget={150000}
         profileImages={testImages.slice(0, 2)}
-        onPress={() => console.log('Öppna projekt')}
+        onPress={() => {
+          // Byt ut mot projektets riktiga id (project.id) när listan hämtas från Supabase
+          setProjectId('3cde841e-bca0-462b-bf8c-7b6b823f6336');
+          router.navigate('/(tabs)/(home)');
+        }}
         onMenuPress={() => console.log('Öppna projektmeny')}
       />
     </Screen>

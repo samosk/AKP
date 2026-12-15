@@ -2,17 +2,18 @@ import { ProductCard, type ProductCardProps } from '@/components/cards/product-c
 import { ServiceCard, type ServiceCardProps } from '@/components/cards/service-card';
 import { Screen } from '@/components/screen';
 import { Colors, Spacing } from '@/constants/theme';
+import { useProject } from '@/lib/project-context';
 import { supabase } from '@/lib/supabase';
-import { useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import {
-  ActivityIndicator,
-  FlatList,
-  StyleSheet,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  View,
+	ActivityIndicator,
+	FlatList,
+	StyleSheet,
+	Text,
+	TextInput,
+	TouchableOpacity,
+	View,
 } from 'react-native';
 
 type ListItem =
@@ -93,8 +94,7 @@ function toServiceItem(row: ServiceRow): ListItem {
 }
 
 export default function ListScreen() {
-  // Optional: pass ?projectId=... when navigating here to show one project only.
-  const { projectId } = useLocalSearchParams<{ projectId?: string }>();
+  const { projectId } = useProject();
 
   const [items, setItems] = useState<ListItem[]>([]);
   const [loading, setLoading] = useState(true);

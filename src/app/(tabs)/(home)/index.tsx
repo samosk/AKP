@@ -1,10 +1,12 @@
 import { Alert, Button, Text } from 'react-native';
 
+import { DynamicButton } from '@/components/buttons/dynamic-button';
 import ProfilePics from '@/components/buttons/profile-pics';
 import { BudgetCard } from '@/components/cards/budget-card';
 import { NavButton } from '@/components/nav-button';
 import { Screen } from '@/components/screen';
 import { ThemedText } from '@/components/themed-text';
+import { useProject } from '@/lib/project-context';
 import { supabase } from '@/lib/supabase';
 import { useRouter } from 'expo-router';
 
@@ -16,6 +18,7 @@ const testImages = [
 
 export default function HomeScreen() {
 	const router = useRouter();
+	const { projectId } = useProject();
 
 	async function handleLogout() {
 		const { error } = await supabase.auth.signOut();
@@ -41,6 +44,11 @@ export default function HomeScreen() {
 
 			<NavButton href="/viewRoomPage" label="Rumsöversikt" />
 			<NavButton href="/projectList" label="Mina projekt" />
+
+			<DynamicButton
+				label="Lägg till rum +"
+				onPress={() => router.push({ pathname: '/addRoom', params: { projectId } })}
+			/>
 
 			{/* Tillfälligt test av ProfilePics */}
 
