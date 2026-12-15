@@ -6,8 +6,9 @@ import { BudgetCard } from '@/components/cards/budget-card';
 import { NavButton } from '@/components/nav-button';
 import { Screen } from '@/components/screen';
 import { ThemedText } from '@/components/themed-text';
+import { useProject } from '@/lib/project-context';
 import { supabase } from '@/lib/supabase';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useRouter } from 'expo-router';
 
 const testImages = [
 	{ uri: 'https://i.pravatar.cc/150?img=47' },
@@ -17,7 +18,7 @@ const testImages = [
 
 export default function HomeScreen() {
 	const router = useRouter();
-	const { projectId } = useLocalSearchParams<{ projectId?: string }>();
+	const { projectId } = useProject();
 
 	async function handleLogout() {
 		const { error } = await supabase.auth.signOut();
