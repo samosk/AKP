@@ -1,11 +1,14 @@
-import { Alert, Button, Text } from 'react-native';
+import { ActivityIndicator, Alert, Button, Text } from 'react-native';
 
 import { DynamicButton } from '@/components/buttons/dynamic-button';
 import ProfilePics from '@/components/buttons/profile-pics';
 import { BudgetCard } from '@/components/cards/budget-card';
+import { FloorDropdown } from '@/components/dropdowns/floor-dropdown';
 import { NavButton } from '@/components/nav-button';
 import { Screen } from '@/components/screen';
 import { ThemedText } from '@/components/themed-text';
+import { useProjectBudget } from '@/hooks/use-budget';
+import { useFloors } from '@/hooks/use-floors';
 import { useProject } from '@/lib/project-context';
 import { supabase } from '@/lib/supabase';
 import { useRouter } from 'expo-router';
@@ -19,6 +22,8 @@ const testImages = [
 export default function HomeScreen() {
 	const router = useRouter();
 	const { projectId } = useProject();
+	const { data } = useProjectBudget(projectId);
+	const { floors, loading: floorsLoading, error: floorsError } = useFloors(projectId);
 
 	async function handleLogout() {
 		const { error } = await supabase.auth.signOut();
@@ -31,24 +36,38 @@ export default function HomeScreen() {
 			</ThemedText>
 
 
-			{/* Låtsasdata tills Supabase är inkopplat */}
 			<BudgetCard
 				scope="project"
-				budget={150000}
-				spent={65000}
-				planned={22000}
-				sold={5000}
+				budget={data?.budget ?? null}
+				spent={data?.spent ?? 0}
+				planned={data?.planned ?? 0}
+				sold={data?.sold ?? 0}
 				onPress={() => router.push('/projectBudget')}
 			/>
 
+			<ThemedText type="heading">Rumöversikt</ThemedText>
 
-			<NavButton href="/viewRoomPage" label="Rumsöversikt" />
-			<NavButton href="/projectList" label="Mina projekt" />
+			{floorsLoading && floors.length === 0 && <ActivityIndicator />}
+			{floorsError && (
+				<ThemedText themeColor="textSecondary">
+					Kunde inte hämta rummen: {floorsError}
+				</ThemedText>
+			)}
+			{!floorsLoading && !floorsError && floors.length === 0 && (
+				<ThemedText themeColor="textSecondary">
+					Inga våningar eller rum ännu. Lägg till ditt första rum nedan.
+				</ThemedText>
+			)}
+			{floors.map((floor) => (
+				<FloorDropdown key={floor.id} floor={floor} />
+			))}
 
 			<DynamicButton
 				label="Lägg till rum +"
 				onPress={() => router.push({ pathname: '/addRoom', params: { projectId } })}
 			/>
+
+			<NavButton href="/projectList" label="Mina projekt" />
 
 			{/* Tillfälligt test av ProfilePics */}
 
@@ -85,4 +104,3 @@ export default function HomeScreen() {
 		</Screen>
 	);
 }
-
