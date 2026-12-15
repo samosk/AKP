@@ -6,8 +6,9 @@ import { FormField } from '@/components/ui/form-field';
 import { SelectField } from '@/components/ui/select-field';
 import { ROOM_TYPES } from '@/constants/room-types';
 import { Colors, Spacing } from '@/constants/theme';
+import { useProject } from '@/lib/project-context';
 import { createFloor, createRoom, getFloors, parseOptionalNumber, type Floor } from '@/lib/rooms';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Alert, StyleSheet, View } from 'react-native';
 
@@ -17,8 +18,7 @@ const floorLabel = (floor: Floor) => (floor.is_basement ? 'Källare' : `Våning 
 
 export default function AddRoomScreen() {
   const router = useRouter();
-  // Skicka med projektet när sidan öppnas: router.push({ pathname: '/addRoom', params: { projectId } })
-  const { projectId } = useLocalSearchParams<{ projectId?: string }>();
+  const { projectId } = useProject();
 
   const [roomType, setRoomType] = useState<string>(ROOM_TYPES[0].value);
   const [name, setName] = useState<string>(ROOM_TYPES[0].label);
