@@ -46,6 +46,11 @@ export default function RootLayout() {
           <Stack.Screen name="projectList" />
           <Stack.Screen name="addRoom" options={{ presentation: 'modal', headerShown: false }} />
         </Stack.Protected>
+
+        {/* Reachable from onboarding as well as from inside the app */}
+        <Stack.Protected guard={signedIn}>
+          <Stack.Screen name="createProject" />
+        </Stack.Protected>
       </AppStack>
     </ProjectProvider>
   );
