@@ -1,43 +1,167 @@
 import { ProjectCard } from '@/components/cards/project-card';
+import { EditProjectModal } from '@/components/modals/edit-project-modal';
 import { NavButton } from '@/components/nav-button';
 import { Screen } from '@/components/screen';
+import { fetchProjectBudget } from '@/lib/budget';
 import { useProject } from '@/lib/project-context';
-import { useRouter } from 'expo-router';
-import { Text } from 'react-native';
 
-const testImages = [
-  { uri: 'https://i.pravatar.cc/150?img=47' },
-  { uri: 'https://i.pravatar.cc/150?img=12' },
-];
+import {
+  fetchProjectMembers,
+  fetchProjects,
+  type Project,
+  type ProjectMember,
+} from '@/lib/projects';
+
+import { useFocusEffect, useRouter } from 'expo-router';
+import { useCallback, useState } from 'react';
+import { ActivityIndicator, Text } from 'react-native';
+
+type ProjectItem = Project & {
+  members: ProjectMember[];
+  spent: number | null;
+};
 
 export default function ProjectListScreen() {
   const router = useRouter();
-  const { setProjectId } = useProject();
+
+  // Hämtar även ID för det aktiva projektet.
+  const { projectId, setProjectId } = useProject();
+
+  const [projects, setProjects] = useState<ProjectItem[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+
+  // NYTT: Projektet som användaren vill redigera.
+  const [selectedProject, setSelectedProject] =
+    useState<ProjectItem | null>(null);
+
+  useFocusEffect(useCallback(() => {
+    let active = true;
+
+    setLoading(true);
+    setError('');
+
+    async function load() {
+      try {
+        const projects = await fetchProjects();
+
+        const items = await Promise.all(
+          projects.map(async project => {
+            const [members, budget] = await Promise.all([
+              fetchProjectMembers(project.id),
+              fetchProjectBudget(project.id),
+            ]);
+
+            return {
+              ...project,
+              members,
+              spent: budget.spent - budget.sold,
+            };
+          })
+        );
+
+        if (active) setProjects(items);
+      } catch (e) {
+        if (active) {
+          setError(
+            (e as { message?: string }).message ??
+            'Kunde inte hämta projekten.'
+          );
+        }
+      } finally {
+        if (active) setLoading(false);
+      }
+    }
+
+    void load();
+
+    return () => {
+      active = false;
+    };
+  }, []));
 
   return (
-    <Screen>
+    <Screen scroll>
       <Text style={{ fontSize: 25 }}>
         Här kan man se en lista av alla sina projekt
       </Text>
-      <NavButton href="/(tabs)/(home)" label="Startsida" />
 
-      <ProjectCard
-        name="Hemma"
-        image={{
-          uri: 'https://i.pravatar.cc/150?img=47',
-        }}
-        roomCount={12}
-        bathroomCount={3}
-        spent={42000}
-        budget={150000}
-        profileImages={testImages.slice(0, 2)}
-        onPress={() => {
-          // Byt ut mot projektets riktiga id (project.id) när listan hämtas från Supabase
-          setProjectId('3cde841e-bca0-462b-bf8c-7b6b823f6336');
-          router.navigate('/(tabs)/(home)');
-        }}
-        onMenuPress={() => console.log('Öppna projektmeny')}
+      <NavButton
+        href="/(tabs)/(home)"
+        label="Startsida"
       />
+
+      {loading ? (
+        <ActivityIndicator />
+      ) : error ? (
+        <Text>{error}</Text>
+      ) : projects.length === 0 ? (
+        <Text>Inga projekt ännu.</Text>
+      ) : (
+        projects.map(project => (
+          <ProjectCard
+            key={project.id}
+            name={project.name}
+            image={
+              project.imageUrl
+                ? { uri: project.imageUrl }
+                : null
+            }
+            roomCount={project.roomCount}
+            bathroomCount={project.bathroomCount}
+            spent={project.spent}
+            budget={project.budget}
+            profileImages={project.members.map(member =>
+              member.imageUrl
+                ? { uri: member.imageUrl }
+                : null
+            )}
+            profileNames={project.members.map(member =>
+              member.name
+            )}
+            onPress={() => {
+              setProjectId(project.id);
+              router.navigate('/(tabs)/(home)');
+            }}
+
+            // NYTT: Öppnar redigeringsmodalen.
+            onMenuPress={() => setSelectedProject(project)}
+          />
+        ))
+      )}
+
+      {/* NYTT: Redigeringsmodal för det valda projektet. */}
+      {selectedProject && (
+        <EditProjectModal
+          key={selectedProject.id}
+          project={selectedProject}
+          onClose={() => setSelectedProject(null)}
+          onSaved={changes => {
+            setProjects(current =>
+              current.map(project =>
+                project.id === selectedProject.id
+                  ? { ...project, ...changes }
+                  : project
+              )
+            );
+
+            setSelectedProject(null);
+          }}
+          onDeleted={() => {
+            if (projectId === selectedProject.id) {
+              setProjectId(null);
+            }
+
+            setProjects(current =>
+              current.filter(
+                project => project.id !== selectedProject.id
+              )
+            );
+
+            setSelectedProject(null);
+          }}
+        />
+      )}
     </Screen>
   );
 }
