@@ -1,3 +1,4 @@
+import { Colors } from '@/constants/theme';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { StyleSheet, Text, TouchableOpacity } from 'react-native';
@@ -18,7 +19,7 @@ export function BackButton({ label = 'Tillbaka' }: Props) {
       hitSlop={10}
       style={styles.button}
     >
-      <Ionicons name="chevron-back" size={24} color="#208AEF" />
+    <Ionicons name="chevron-back" size={24} color={Colors.light.text} />
       {label ? <Text style={styles.label}>{label}</Text> : null}
     </TouchableOpacity>
   );
@@ -26,12 +27,25 @@ export function BackButton({ label = 'Tillbaka' }: Props) {
 
 const styles = StyleSheet.create({
   button: {
+    backgroundColor: Colors.light.white,
     flexDirection: 'row',
     alignItems: 'center',
+    alignSelf: 'flex-start',
+    borderRadius: 12,
+    paddingHorizontal: 8,
+    paddingVertical: 6,
+    gap: 4,
+
+    shadowColor: Colors.light.text,
+    shadowOffset: {width: 0, height: 2},
+    shadowOpacity: 0.15,
+    shadowRadius: 4,
+    elevation: 3,
+
   },
   label: {
-    color: '#208AEF',
+    color: Colors.light.text,
     fontSize: 16,
-    margin: 12,
+    fontWeight: 500,
   },
 });
