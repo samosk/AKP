@@ -1,6 +1,6 @@
 import { Colors } from '@/constants/theme';
 import { Ionicons } from '@expo/vector-icons';
-import { Stack, useRouter } from 'expo-router';
+import { useRouter } from 'expo-router';
 import { StyleSheet, Text, TouchableOpacity } from 'react-native';
 
 type Props = {
@@ -22,16 +22,6 @@ export function BackButton({ label = 'Tillbaka' }: Props) {
     <Ionicons name="chevron-back" size={24} color={Colors.light.text} />
       {label ? <Text style={styles.label}>{label}</Text> : null}
     </TouchableOpacity>
-  );
-}
-
-export function HeaderBackButton({ label = 'Tillbaka' }: Props) {
-  return (
-    <Stack.Toolbar placement="left">
-      <Stack.Toolbar.View hidesSharedBackground>
-        <BackButton label={label} />
-      </Stack.Toolbar.View>
-    </Stack.Toolbar>
   );
 }
 
