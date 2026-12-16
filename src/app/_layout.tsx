@@ -22,17 +22,34 @@ export default function RootLayout() {
 
   if (loading) return null; // or a splash/spinner
 
+  const signedIn = !!session;
+  // Set by completeOnboarding(); new users don't have it yet
+  const onboarded = session?.user.user_metadata?.onboarded === true;
+
   return (
     <ProjectProvider userId={session?.user.id ?? null}>
       <AppStack screenOptions={{ headerShown: false }}>
-        <Stack.Protected guard={!!session}>
+        {/* Signed out */}
+        <Stack.Protected guard={!signedIn}>
+          <Stack.Screen name="login" />
+          <Stack.Screen name="signup" />
+        </Stack.Protected>
+
+        {/* Signed in, but hasn't finished onboarding */}
+        <Stack.Protected guard={signedIn && !onboarded}>
+          <Stack.Screen name="onboarding" />
+        </Stack.Protected>
+
+        {/* Signed in and onboarded */}
+        <Stack.Protected guard={signedIn && onboarded}>
           <Stack.Screen name="(tabs)" />
           <Stack.Screen name="projectList" />
           <Stack.Screen name="addRoom" options={{ presentation: 'modal', headerShown: false }} />
         </Stack.Protected>
-        <Stack.Protected guard={!session}>
-          <Stack.Screen name="login" />
-          <Stack.Screen name="signup" />
+
+        {/* Reachable from onboarding as well as from inside the app */}
+        <Stack.Protected guard={signedIn}>
+          <Stack.Screen name="createProject" />
         </Stack.Protected>
       </AppStack>
     </ProjectProvider>
