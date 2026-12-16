@@ -19,11 +19,12 @@ import {
 	type ListItem,
 	type SortKey,
 } from '@/lib/search';
-import { useFocusEffect } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
 import { ActivityIndicator, SectionList, StyleSheet, View } from 'react-native';
 
 export default function ListScreen() {
+  const router = useRouter();
   const { projectId } = useProject();
 
   const [items, setItems] = useState<ListItem[]>([]);
@@ -72,8 +73,18 @@ export default function ListScreen() {
         sections={sections}
         keyExtractor={(item) => `${item.type}-${item.id}`}
         renderItem={({ item }) =>
-          item.type === 'product' ? <ProductCard {...item.card} /> : <ServiceCard {...item.card} />
-        }
+					item.type === 'product' ? (
+						<ProductCard
+							{...item.card}
+							onPress={() => router.push({ pathname: `/products/[id]`, params: { id: item.id } })}
+						/>
+					) : (
+						<ServiceCard
+							{...item.card}
+							onPress={() => router.push({ pathname: `/services/[id]`, params: { id: item.id } })}
+						/>
+					)
+				}
         renderSectionHeader={({ section }) =>
           section.title ? (
             <ThemedText type="subheading" style={styles.sectionTitle}>
