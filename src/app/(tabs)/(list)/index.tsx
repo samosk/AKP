@@ -1,97 +1,27 @@
-import { ProductCard, type ProductCardProps } from '@/components/cards/product-card';
-import { ServiceCard, type ServiceCardProps } from '@/components/cards/service-card';
+import { ProductCard } from '@/components/cards/product-card';
+import { ServiceCard } from '@/components/cards/service-card';
 import { Screen } from '@/components/screen';
+import { FilterSheet } from '@/components/search/filter-sheet';
+import { SortSheet } from '@/components/search/sort-sheet';
+import { ThemedText } from '@/components/themed-text';
+import { Chip } from '@/components/ui/chip';
+import { SearchField } from '@/components/ui/search-field';
 import { Colors, Spacing } from '@/constants/theme';
 import { useProject } from '@/lib/project-context';
-import { supabase } from '@/lib/supabase';
-import { useFocusEffect } from 'expo-router';
-import { useCallback, useState } from 'react';
 import {
-	ActivityIndicator,
-	FlatList,
-	StyleSheet,
-	Text,
-	TextInput,
-	TouchableOpacity,
-	View,
-} from 'react-native';
-
-type ListItem =
-  | ({ type: 'product'; id: string } & ProductCardProps)
-  | ({ type: 'service'; id: string } & ServiceCardProps);
-
-type Filter = 'all' | 'product' | 'service';
-
-const FILTERS: { key: Filter; label: string }[] = [
-  { key: 'all', label: 'Alla' },
-  { key: 'product', label: 'Produkter' },
-  { key: 'service', label: 'Tjänster' },
-];
-
-// ---- Row types for the two queries ------------------------------------------
-type ProductRow = {
-  id: string;
-  name: string;
-  price: number | null;
-  unit: string;
-  product_placements: {
-    amount: number;
-    status: string;
-    categories: { room_id: string } | null;
-  }[];
-};
-
-type ServiceRow = {
-  id: string;
-  name: string;
-  quote_price: number;
-  final_price: number | null;
-  start_date: string | null;
-  end_date: string | null;
-  status: string;
-  service_placements: { categories: { room_id: string } | null }[];
-};
-
-// ---- Row -> card props ------------------------------------------------------
-function toProductItem(row: ProductRow): ListItem {
-  const placements = row.product_placements ?? [];
-  const amount = placements.reduce((sum, p) => sum + Number(p.amount), 0);
-  const rooms = new Set(
-    placements.map((p) => p.categories?.room_id).filter(Boolean),
-  );
-  // A product can have a different status per placement; the card shows one,
-  // so use the first one (they are usually the same).
-  const status = placements[0]?.status ?? 'förslag';
-
-  return {
-    type: 'product',
-    id: row.id,
-    name: row.name,
-    totalPrice: row.price == null ? null : Number(row.price) * amount,
-    amount,
-    unit: row.unit as ProductCardProps['unit'],
-    roomCount: rooms.size,
-    status: status as ProductCardProps['status'],
-  };
-}
-
-function toServiceItem(row: ServiceRow): ListItem {
-  const rooms = new Set(
-    (row.service_placements ?? []).map((p) => p.categories?.room_id).filter(Boolean),
-  );
-
-  return {
-    type: 'service',
-    id: row.id,
-    name: row.name,
-    quotePrice: Number(row.quote_price),
-    finalPrice: row.final_price == null ? null : Number(row.final_price),
-    startDate: row.start_date ? row.start_date.slice(0, 10) : null,
-    endDate: row.end_date ? row.end_date.slice(0, 10) : null,
-    roomCount: rooms.size,
-    status: row.status as ServiceCardProps['status'],
-  } as ListItem;
-}
+	applyFilters,
+	buildOptions,
+	buildSections,
+	countActiveFilters,
+	emptyFilters,
+	fetchSearchItems,
+	type Filters,
+	type ListItem,
+	type SortKey,
+} from '@/lib/search';
+import { useFocusEffect } from 'expo-router';
+import { useCallback, useMemo, useState } from 'react';
+import { ActivityIndicator, SectionList, StyleSheet, View } from 'react-native';
 
 export default function ListScreen() {
   const { projectId } = useProject();
@@ -102,41 +32,20 @@ export default function ListScreen() {
   const [error, setError] = useState<string | null>(null);
 
   const [search, setSearch] = useState('');
-  const [filter, setFilter] = useState<Filter>('all');
+  const [filters, setFilters] = useState<Filters>(emptyFilters);
+  const [sort, setSort] = useState<SortKey>('name-asc');
+  const [sheet, setSheet] = useState<'filter' | 'sort' | null>(null);
 
   const load = useCallback(async () => {
-    let productsQuery = supabase
-      .from('products')
-      .select('id, name, price, unit, product_placements(amount, status, categories(room_id))')
-      .order('name');
-    let servicesQuery = supabase
-      .from('services')
-      .select(
-        'id, name, quote_price, final_price, start_date, end_date, status, service_placements(categories(room_id))',
-      )
-      .order('name');
-
-    if (projectId) {
-      productsQuery = productsQuery.eq('project_id', projectId);
-      servicesQuery = servicesQuery.eq('project_id', projectId);
+    try {
+      setItems(await fetchSearchItems(projectId));
+      setError(null);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Något gick fel');
     }
-
-    const [products, services] = await Promise.all([productsQuery, servicesQuery]);
-
-    const failure = products.error ?? services.error;
-    if (failure) {
-      setError(failure.message);
-      return;
-    }
-
-    setError(null);
-    setItems([
-      ...((products.data ?? []) as unknown as ProductRow[]).map(toProductItem),
-      ...((services.data ?? []) as unknown as ServiceRow[]).map(toServiceItem),
-    ]);
   }, [projectId]);
 
-  // Reload every time the tab comes into focus (e.g. after adding something)
+  // Ladda om varje gång fliken får fokus (t.ex. efter att man lagt till något)
   useFocusEffect(
     useCallback(() => {
       setLoading(true);
@@ -150,50 +59,48 @@ export default function ListScreen() {
     setRefreshing(false);
   }
 
-  const query = search.trim().toLowerCase();
-  const visibleItems = items.filter(
-    (item) =>
-      (filter === 'all' || item.type === filter) &&
-      item.name.toLowerCase().includes(query),
-  );
+  const options = useMemo(() => buildOptions(items), [items]);
+  const filtered = useMemo(() => applyFilters(items, filters, search), [items, filters, search]);
+  const sections = useMemo(() => buildSections(filtered, sort), [filtered, sort]);
+  const activeFilters = countActiveFilters(filters);
 
   return (
     <Screen>
-      <FlatList
+      <SectionList
         style={styles.list}
         contentContainerStyle={styles.content}
-        data={visibleItems}
+        sections={sections}
         keyExtractor={(item) => `${item.type}-${item.id}`}
         renderItem={({ item }) =>
-          item.type === 'product' ? <ProductCard {...item} /> : <ServiceCard {...item} />
+          item.type === 'product' ? <ProductCard {...item.card} /> : <ServiceCard {...item.card} />
         }
+        renderSectionHeader={({ section }) =>
+          section.title ? (
+            <ThemedText type="subheading" style={styles.sectionTitle}>
+              {section.title}
+            </ThemedText>
+          ) : null
+        }
+        ItemSeparatorComponent={() => <View style={styles.separator} />}
+        stickySectionHeadersEnabled={false}
         keyboardShouldPersistTaps="handled"
         refreshing={refreshing}
         onRefresh={onRefresh}
         ListHeaderComponent={
-          <View>
-            <TextInput
-              style={styles.search}
+          <View style={styles.header}>
+            <SearchField
               value={search}
               onChangeText={setSearch}
               placeholder="Sök efter produkt eller tjänst"
-              placeholderTextColor={Colors.light.textSecondary}
             />
-            <View style={styles.filters}>
-              {FILTERS.map(({ key, label }) => {
-                const active = filter === key;
-                return (
-                  <TouchableOpacity
-                    key={key}
-                    onPress={() => setFilter(key)}
-                    style={[styles.chip, active && styles.chipActive]}
-                  >
-                    <Text style={[styles.chipText, active && styles.chipTextActive]}>
-                      {label}
-                    </Text>
-                  </TouchableOpacity>
-                );
-              })}
+            <View style={styles.buttons}>
+              <Chip
+                label={activeFilters > 0 ? `Filtrera (${activeFilters})` : 'Filtrera'}
+                icon="options-outline"
+                active={activeFilters > 0}
+                onPress={() => setSheet('filter')}
+              />
+              <Chip label="Sortera" icon="swap-vertical" onPress={() => setSheet('sort')} />
             </View>
           </View>
         }
@@ -201,12 +108,24 @@ export default function ListScreen() {
           loading ? (
             <ActivityIndicator style={styles.status} />
           ) : error ? (
-            <Text style={[styles.status, styles.error]}>Kunde inte hämta data: {error}</Text>
+            <ThemedText style={[styles.status, styles.error]}>Kunde inte hämta data: {error}</ThemedText>
           ) : (
-            <Text style={styles.status}>Inget att visa ännu.</Text>
+            <ThemedText themeColor="textSecondary" style={styles.status}>
+              {items.length > 0 ? 'Inga träffar. Prova att ändra sökningen eller rensa filtren.' : 'Inget att visa ännu.'}
+            </ThemedText>
           )
         }
       />
+
+      <FilterSheet
+        visible={sheet === 'filter'}
+        onClose={() => setSheet(null)}
+        filters={filters}
+        onChange={setFilters}
+        options={options}
+        resultCount={filtered.length}
+      />
+      <SortSheet visible={sheet === 'sort'} onClose={() => setSheet(null)} value={sort} onChange={setSort} />
     </Screen>
   );
 }
@@ -216,42 +135,12 @@ const styles = StyleSheet.create({
   content: {
     paddingVertical: Spacing.three,
     paddingHorizontal: Spacing.half, // plats för kortens skugga
-    gap: Spacing.two,
+	gap: Spacing.two,
   },
-  search: {
-    padding: Spacing.three,
-    marginBottom: Spacing.two,
-    borderRadius: 8,
-    backgroundColor: Colors.light.cardBackground,
-    color: Colors.light.text,
-  },
-  filters: {
-    flexDirection: 'row',
-    gap: Spacing.two,
-    marginBottom: Spacing.two,
-  },
-  chip: {
-    paddingVertical: Spacing.two,
-    paddingHorizontal: Spacing.three,
-    borderRadius: 999,
-    backgroundColor: Colors.light.cardBackground,
-  },
-  chipActive: {
-    backgroundColor: Colors.light.text,
-  },
-  chipText: {
-    color: Colors.light.text,
-    fontWeight: '600',
-  },
-  chipTextActive: {
-    color: Colors.light.cardBackground,
-  },
-  status: {
-    textAlign: 'center',
-    marginTop: Spacing.four,
-    color: Colors.light.textSecondary,
-  },
-  error: {
-    color: '#c0392b',
-  },
+  header: { gap: Spacing.two, marginBottom: Spacing.two },
+  buttons: { flexDirection: 'row', gap: Spacing.two },
+  separator: { height: Spacing.two },
+  sectionTitle: { marginTop: Spacing.three, marginBottom: Spacing.two },
+  status: { textAlign: 'center', marginTop: Spacing.four },
+  error: { color: Colors.light.orange },
 });
