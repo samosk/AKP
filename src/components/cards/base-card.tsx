@@ -17,11 +17,12 @@ type BaseCardProps = {
   bottomRight?: string;
   tone: keyof typeof toneColors;
   statusLabel: string; // för skärmläsare, eftersom färgen inte läses upp
+  outlined?: boolean;
   onPress?: () => void;
 };
 
 export function BaseCard({
-  title, price, detail, topRight, bottomRight, tone, statusLabel, onPress,
+  title, price, detail, topRight, bottomRight, tone, statusLabel, outlined, onPress,
 }: BaseCardProps) {
   const priceText = price === null ? 'Pris saknas' : `${price.toLocaleString('sv-SE')} kr`;
 
@@ -34,6 +35,7 @@ export function BaseCard({
         .join(', ')}
       style={({ pressed }) => [
         styles.card,
+        outlined && styles.outlined,
         { borderLeftColor: toneColors[tone] },
         pressed && styles.pressed,
       ]}
@@ -63,6 +65,11 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     borderLeftWidth: 8,
     boxShadow: '0px 1px 4px rgba(0, 0, 0, 0.12)',
+  },
+  outlined: {
+    borderWidth: 1,
+    borderColor: 'rgba(0, 0, 0, 0.12)',
+    boxShadow: 'none',
   },
   pressed: { opacity: 0.7 },
   left: { flex: 1, gap: Spacing.half },

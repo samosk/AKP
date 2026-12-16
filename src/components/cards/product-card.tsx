@@ -11,13 +11,14 @@ export type ProductCardProps = {
   roomCount: number;
   label?: string; // ersätter rumstexten, t.ex. "verktyg"
   status: ProductStatus;
+  outlined?: boolean;
   onPress?: () => void;
 };
 
 const tones = { förslag: 'blue', favorit: 'orange', köpt: 'green' } as const;
 
 export function ProductCard({
-  name, totalPrice, amount, unit, roomCount, label, status, onPress,
+  name, totalPrice, amount, unit, roomCount, label, status, outlined, onPress,
 }: ProductCardProps) {
   const rooms = roomCount > 1 ? `${roomCount} rum` : undefined;
   const topText = label ?? rooms;
@@ -30,6 +31,7 @@ export function ProductCard({
       topRight={topText && `(${topText})`}
       tone={tones[status]}
       statusLabel={status}
+      outlined={outlined}
       onPress={onPress}
     />
   );

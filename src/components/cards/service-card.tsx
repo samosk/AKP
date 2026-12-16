@@ -10,6 +10,7 @@ export type ServiceCardProps = {
   endDate: string | null;
   roomCount: number;
   status: ServiceStatus;
+  outlined?: boolean;
   onPress?: () => void;
 };
 
@@ -21,7 +22,7 @@ function formatDate(value: string) {
 }
 
 export function ServiceCard({
-  name, quotePrice, finalPrice, startDate, endDate, roomCount, status, onPress,
+  name, quotePrice, finalPrice, startDate, endDate, roomCount, status, outlined, onPress,
 }: ServiceCardProps) {
   const dates = [startDate, endDate]
     .filter((date): date is string => date !== null)
@@ -36,6 +37,7 @@ export function ServiceCard({
       bottomRight={dates || undefined}
       tone={tones[status]}
       statusLabel={status}
+      outlined={outlined}
       onPress={onPress}
     />
   );
