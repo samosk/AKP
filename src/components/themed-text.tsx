@@ -1,57 +1,41 @@
-import { Platform, StyleSheet, Text, type TextProps } from 'react-native';
+import { Platform, Text, type TextProps } from 'react-native';
 
-import { Fonts, ThemeColor } from '@/constants/theme';
+import { Fonts, Typography, type ThemeColor } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
+// Äldre typer från Expos mall som vi behåller
+const extraVariants = {
+  small: { fontSize: 14, lineHeight: 20, fontWeight: 500 },
+  smallBold: { fontSize: 14, lineHeight: 20, fontWeight: 700 },
+  link: { lineHeight: 30, fontSize: 14 },
+  linkPrimary: { lineHeight: 30, fontSize: 14, color: '#3c87f7' },
+  code: {
+    fontFamily: Fonts.mono,
+    fontWeight: Platform.select({ android: '700' as const }) ?? ('500' as const),
+    fontSize: 12,
+  },
+} as const;
+
+// "default" är samma sak som "body"
+const variants = { ...Typography, ...extraVariants, default: Typography.body } as const;
+
 export type ThemedTextProps = TextProps & {
-  type?: 'default' | 'title' | 'small' | 'smallBold' | 'subtitle' | 'link' | 'linkPrimary' | 'code';
+  /** Rubriker och texter finns i Typography i constants/theme.ts. Standard är "default" (body). */
+  type?: keyof typeof variants;
+  /** Standard är "text". Rubriker använder "titleText" och caption "textSecondary". */
   themeColor?: ThemeColor;
+};
+
+const defaultColors: Partial<Record<keyof typeof variants, ThemeColor>> = {
+  title: 'titleText',
+  heading: 'titleText',
+  subheading: 'titleText',
+  caption: 'textSecondary',
 };
 
 export function ThemedText({ style, type = 'default', themeColor, ...rest }: ThemedTextProps) {
   const theme = useTheme();
+  const color = theme[themeColor ?? defaultColors[type] ?? 'text'];
 
-  return <Text style={[{ color: theme[themeColor ?? 'text'] }, styles[type], style]} {...rest} />;
+  return <Text style={[{ color }, variants[type], style]} {...rest} />;
 }
-
-const styles = StyleSheet.create({
-  small: {
-    fontSize: 14,
-    lineHeight: 20,
-    fontWeight: 500,
-  },
-  smallBold: {
-    fontSize: 14,
-    lineHeight: 20,
-    fontWeight: 700,
-  },
-  default: {
-    fontSize: 16,
-    lineHeight: 24,
-    fontWeight: 500,
-  },
-  title: {
-    fontSize: 48,
-    fontWeight: 600,
-    lineHeight: 52,
-  },
-  subtitle: {
-    fontSize: 32,
-    lineHeight: 44,
-    fontWeight: 600,
-  },
-  link: {
-    lineHeight: 30,
-    fontSize: 14,
-  },
-  linkPrimary: {
-    lineHeight: 30,
-    fontSize: 14,
-    color: '#3c87f7',
-  },
-  code: {
-    fontFamily: Fonts.mono,
-    fontWeight: Platform.select({ android: 700 }) ?? 500,
-    fontSize: 12,
-  },
-});

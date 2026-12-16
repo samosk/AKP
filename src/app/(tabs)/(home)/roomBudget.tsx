@@ -1,13 +1,39 @@
+import { BudgetOverview } from '@/components/budget-overview';
 import { Screen } from '@/components/screen';
-import { Text } from 'react-native';
+import { ThemedText } from '@/components/themed-text';
+import { useProjectBudget } from '@/hooks/use-budget';
+import { useProject } from '@/lib/project-context';
+import { useLocalSearchParams } from 'expo-router';
+import { ActivityIndicator } from 'react-native';
 
 export default function RoomBudgetScreen() {
+  const { roomId } = useLocalSearchParams<{ roomId?: string }>();
+  const { projectId } = useProject();
+  const { data, loading, error } = useProjectBudget(projectId);
+
+  if (loading && !data) {
+    return (
+      <Screen>
+        <ActivityIndicator />
+      </Screen>
+    );
+  }
+
+  const room = data?.rooms.find((candidate) => candidate.id === roomId);
+
+  if (error || !room) {
+    return (
+      <Screen>
+        <ThemedText themeColor="textSecondary">
+          {error ? `Kunde inte hämta budgeten: ${error}` : 'Rummet hittades inte.'}
+        </ThemedText>
+      </Screen>
+    );
+  }
+
   return (
-    <Screen>
-      <Text style={{ fontSize: 25 }}>
-        Här ser man budgeten för ett specifikt rum
-      </Text>
-      
+    <Screen scroll>
+      <BudgetOverview scope="room" budget={room.budget} sold={room.sold} parts={room.categories} />
     </Screen>
   );
 }

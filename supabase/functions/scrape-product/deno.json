@@ -1,0 +1,7 @@
+{
+  "nodeModulesDir": "none",
+  "imports": {
+    "cheerio": "npm:cheerio@1.0.0",
+    "@supabase/supabase-js": "npm:@supabase/supabase-js@2"
+  }
+}

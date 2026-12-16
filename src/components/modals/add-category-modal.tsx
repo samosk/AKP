@@ -1,0 +1,84 @@
+import { getPredefinedCategories } from '@/constants/predefined-categories';
+import { supabase } from '@/lib/supabase';
+import { useState } from 'react';
+
+import { DynamicButton } from '../buttons/dynamic-button';
+import { CategoryPicker } from './category-picker';
+
+export type AddCategoryModalProps = {
+  roomId: string;
+  roomType: string;
+  existingCategories: string[];
+  predefinedCategories?: string[];
+  onSave?: () => void;
+};
+
+export function AddCategoryModal({
+  roomId,
+  roomType,
+  existingCategories,
+  predefinedCategories,
+  onSave,
+}: AddCategoryModalProps) {
+  const [visible, setVisible] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [errorMessage, setErrorMessage] = useState('');
+
+  const categories =
+    predefinedCategories ??
+    getPredefinedCategories(roomType);
+
+  function handleOpen() {
+    setErrorMessage('');
+    setVisible(true);
+  }
+
+  async function handleSave(categoryName: string) {
+    if (saving) return;
+
+    setSaving(true);
+    setErrorMessage('');
+
+    try {
+      const { error } = await supabase
+        .from('categories')
+        .insert({
+          room_id: roomId,
+          category_name: categoryName,
+        });
+
+      if (error) throw error;
+
+      setVisible(false);
+    } catch (error) {
+      console.error(error);
+      setErrorMessage('Kunde inte spara kategorin.');
+      return;
+    } finally {
+      setSaving(false);
+    }
+
+    onSave?.();
+  }
+
+  return (
+    <>
+      <DynamicButton
+        label="Lägg till kategori +"
+        onPress={handleOpen}
+      />
+
+      <CategoryPicker
+        visible={visible}
+        title="Lägg till kategori"
+        categories={categories}
+        excludedCategories={existingCategories}
+        confirmLabel="Lägg till"
+        saving={saving}
+        errorMessage={errorMessage}
+        onClose={() => setVisible(false)}
+        onSelect={handleSave}
+      />
+    </>
+  );
+}
