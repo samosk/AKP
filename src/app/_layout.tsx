@@ -44,6 +44,7 @@ export default function RootLayout() {
         <Stack.Protected guard={signedIn && onboarded}>
           <Stack.Screen name="(tabs)" />
           <Stack.Screen name="projectList" />
+          <Stack.Screen name="addFlow" options={{ presentation: 'modal', headerShown: false }} />
           <Stack.Screen name="addRoom" options={{ presentation: 'modal', headerShown: false }} />
         </Stack.Protected>
 
