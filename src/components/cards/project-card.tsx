@@ -1,25 +1,29 @@
+import ProfilePics, { type ProfileImage } from '@/components/buttons/profile-pics';
 import { Colors, Spacing } from '@/constants/theme';
+import { Ionicons } from '@expo/vector-icons';
+import { useState } from 'react';
 import {
-    Image,
-    ImageSourcePropType,
-    Pressable,
-    StyleSheet,
-    Text,
-    View,
+  Image,
+  ImageSourcePropType,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
 } from 'react-native';
 
-import ProfilePics from '@/components/buttons/profile-pics';
+
 
 const colors = Colors.light;
 
 export type ProjectCardProps = {
   name: string;
-  image: ImageSourcePropType;
+  image?: ImageSourcePropType | null;
   roomCount: number;
   bathroomCount: number;
-  spent: number;
-  budget: number;
-  profileImages?: ImageSourcePropType[];
+  spent: number | null;
+  budget: number | null;
+  profileImages?: ProfileImage[];
+  profileNames?: (string | null | undefined)[];
   onPress?: () => void;
   onMenuPress?: () => void;
 };
@@ -32,6 +36,7 @@ export function ProjectCard({
   spent,
   budget,
   profileImages = [],
+  profileNames = [],
   onPress,
   onMenuPress,
 }: ProjectCardProps) {
@@ -44,8 +49,10 @@ export function ProjectCard({
         pressed && styles.pressed,
       ]}
     >
-      <Image source={image} style={styles.image} />
-
+      <ProjectImage
+        key={JSON.stringify(image)}
+        image={image}
+      />
       <View style={styles.content}>
         <View style={styles.header}>
           <Text style={styles.title} numberOfLines={1}>
@@ -72,13 +79,17 @@ export function ProjectCard({
             </Text>
 
             <Text style={styles.muted}>
-              {spent.toLocaleString('sv-SE')} /{' '}
-              {budget.toLocaleString('sv-SE')} kr
+              {spent === null ? '—' : spent.toLocaleString('sv-SE')}
+              {' / '}
+              {budget === null
+                ? 'Ingen budget'
+                : `${budget.toLocaleString('sv-SE')} kr`}
             </Text>
           </View>
 
           <ProfilePics
             images={profileImages}
+            names={profileNames}
             size={26}
             spacing={4}
             borderWidth={1}
@@ -86,6 +97,37 @@ export function ProjectCard({
         </View>
       </View>
     </Pressable>
+  );
+}
+
+function ProjectImage({
+  image,
+}: {
+  image?: ImageSourcePropType | null;
+}) {
+  const [failed, setFailed] = useState(false);
+
+  return image && !failed ? (
+    <Image
+      source={image}
+      onError={() => setFailed(true)}
+      style={styles.image}
+    />
+  ) : (
+    <View style={[
+      styles.image,
+      {
+        alignItems: 'center',
+        justifyContent: 'center',
+        backgroundColor: colors.backgroundElement,
+      },
+    ]}>
+      <Ionicons
+        name="home-outline"
+        size={32}
+        color={colors.textSecondary}
+      />
+    </View>
   );
 }
 
