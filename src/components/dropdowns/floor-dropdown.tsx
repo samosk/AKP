@@ -33,12 +33,28 @@ export type FloorDropdownData = {
   rooms: readonly FloorRoom[];
 };
 
+type RoomSelection = {
+  selectedRoomIds: ReadonlySet<string>;
+  onToggleRoom: (roomId: string) => void;
+  initiallyExpanded?: boolean;
+};
+
 const collapsedHeaderHeight = 58;
 const expandedHeaderHeight = 68;
 
-export function FloorDropdown({ floor }: { floor: FloorDropdownData }) {
-  const [expanded, setExpanded] = useState(false);
+export function FloorDropdown({
+  floor,
+  selection,
+}: {
+  floor: FloorDropdownData;
+  selection?: RoomSelection;
+}) {
+  const [expanded, setExpanded] = useState(selection?.initiallyExpanded ?? false);
   const title = floor.is_basement ? "Källare" : `Våning ${floor.floor_number}`;
+  const selectedRoomCount = selection
+    ? floor.rooms.filter((room) => selection.selectedRoomIds.has(room.id)).length
+    : 0;
+  const selectedRoomLabel = selectedRoomCount === 1 ? "1 rum valt" : `${selectedRoomCount} rum valda`;
   const roomsHeight = useSharedValue(0);
   const expansion = useDerivedValue(() =>
     withTiming(expanded ? 1 : 0, {
@@ -84,7 +100,14 @@ export function FloorDropdown({ floor }: { floor: FloorDropdownData }) {
         style={({ pressed }) => pressed && styles.pressed}
       >
         <Animated.View style={[styles.row, styles.header, headerStyle]}>
-          <Text style={styles.title}>{title}</Text>
+          <Text style={styles.title}>
+            {title}
+            {selectedRoomCount > 0 && (
+              <Text style={[styles.secondaryText, styles.selectedRoomCount]}>
+                {` (${selectedRoomLabel})`}
+              </Text>
+            )}
+          </Text>
           <Animated.View style={chevronStyle} aria-hidden>
             <Ionicons
               name="chevron-forward"
@@ -109,17 +132,26 @@ export function FloorDropdown({ floor }: { floor: FloorDropdownData }) {
             </Text>
           )}
 
-          {floor.rooms.map((room) => (
-            <Link
-              key={room.id}
-              href={{ pathname: "/viewRoomPage", params: { roomId: room.id } }}
-              asChild
-            >
-              <Pressable tabIndex={expanded ? 0 : -1}>
+          {floor.rooms.map((room) => {
+            const checked = selection?.selectedRoomIds.has(room.id) ?? false;
+            const row = (
+              <Pressable
+                key={room.id}
+                tabIndex={expanded ? 0 : -1}
+                accessibilityRole={selection ? "checkbox" : undefined}
+                accessibilityState={selection ? { checked } : undefined}
+                onPress={selection ? () => selection.onToggleRoom(room.id) : undefined}
+              >
                 {({ pressed }) => (
                   <View
                     style={[styles.row, styles.room, pressed && styles.pressed]}
                   >
+                    {selection && (
+                      <View
+                        aria-hidden
+                        style={[styles.roomIndicator, checked && styles.roomIndicatorChecked]}
+                      />
+                    )}
                     <View style={styles.roomText}>
                       <Text style={styles.roomName}>{room.room_name}</Text>
                       {(room.productCount !== undefined || room.size_m2 != null) && (
@@ -138,17 +170,29 @@ export function FloorDropdown({ floor }: { floor: FloorDropdownData }) {
                         </View>
                       )}
                     </View>
-                    <Ionicons
-                      name="chevron-forward"
-                      color={Colors.light.titleText}
-                      size={24}
-                      accessible={false}
-                    />
+                    {!selection && (
+                      <Ionicons
+                        name="chevron-forward"
+                        color={Colors.light.titleText}
+                        size={24}
+                        accessible={false}
+                      />
+                    )}
                   </View>
                 )}
               </Pressable>
-            </Link>
-          ))}
+            );
+
+            return selection ? row : (
+              <Link
+                key={room.id}
+                href={{ pathname: "/viewRoomPage", params: { roomId: room.id } }}
+                asChild
+              >
+                {row}
+              </Link>
+            );
+          })}
         </View>
       </Animated.View>
     </Animated.View>
@@ -196,6 +240,17 @@ const styles = StyleSheet.create({
     minHeight: 76,
     paddingVertical: 9,
   },
+  roomIndicator: {
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    borderWidth: 1,
+    borderColor: Colors.light.textSecondary,
+  },
+  roomIndicatorChecked: {
+    backgroundColor: Colors.light.blue,
+    borderColor: Colors.light.blue,
+  },
   roomText: {
     flex: 1,
     gap: Spacing.one,
@@ -220,6 +275,9 @@ const styles = StyleSheet.create({
   secondaryText: {
     color: Colors.light.textSecondary,
     fontSize: 16,
+  },
+  selectedRoomCount: {
+    fontWeight: "400",
   },
   empty: {
     paddingVertical: Spacing.two,
