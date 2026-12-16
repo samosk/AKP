@@ -1,4 +1,4 @@
-import { BackButton } from '@/components/buttons/back-button';
+import { AppHeader } from '@/components/app-header';
 import { ThemedView } from '@/components/themed-view';
 import { MaxContentWidth, Spacing } from '@/constants/theme';
 import { ScrollView, StyleSheet, View } from 'react-native';
@@ -19,12 +19,11 @@ export function Screen({ children, scroll = false, back = false }: ScreenProps) 
   return (
     <ThemedView style={styles.container}>
       <SafeAreaView style={styles.safeArea}>
-        {/* Knappen ligger i flödet ovanför innehållet, så den kan aldrig täcka något */}
-        {back && (
-          <View style={styles.header}>
-            <BackButton label={typeof back === 'string' ? back : undefined} />
-          </View>
-        )}
+        
+        <AppHeader
+          showBackButton={!!back}
+          label={typeof back === 'string' ? back : undefined}
+        />
 
         {scroll ? (
           <ScrollView
@@ -50,7 +49,6 @@ const styles = StyleSheet.create({
     maxWidth: MaxContentWidth,
     paddingHorizontal: Spacing.three,
   },
-  header: { paddingTop: Spacing.three },
   fill: { flex: 1 },
   // Innehållet börjar uppifrån och fyller bredden, som i Figma
   content: { gap: Spacing.three, paddingTop: Spacing.three },
