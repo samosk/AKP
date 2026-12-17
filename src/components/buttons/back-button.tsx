@@ -1,51 +1,38 @@
 import { Colors } from '@/constants/theme';
-import { Ionicons } from '@expo/vector-icons';
+import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { useRouter } from 'expo-router';
-import { StyleSheet, Text, TouchableOpacity } from 'react-native';
+import { StyleSheet, TouchableOpacity } from 'react-native';
 
 type Props = {
   label?: string | null;
 };
 
-export function BackButton({ label = 'Tillbaka' }: Props) {
+export function BackButton({ label }: Props) {
   const router = useRouter();
 
   return (
     <TouchableOpacity
       accessibilityRole="button"
-      accessibilityLabel="Gå tillbaka"
+      accessibilityLabel={label || 'Gå tillbaka'}
       activeOpacity={0.7}
       onPress={() => router.back()}
       hitSlop={10}
       style={styles.button}
     >
-    <Ionicons name="chevron-back" size={24} color={Colors.light.text} />
-      {label ? <Text style={styles.label}>{label}</Text> : null}
+      <MaterialCommunityIcons name="arrow-left" size={28} color={Colors.light.text} />
     </TouchableOpacity>
   );
 }
 
 const styles = StyleSheet.create({
   button: {
-    backgroundColor: Colors.light.white,
-    flexDirection: 'row',
-    alignItems: 'center',
     alignSelf: 'flex-start',
-    borderRadius: 12,
-    paddingHorizontal: 8,
-    paddingVertical: 6,
-    gap: 4,
-
-    shadowColor: Colors.light.text,
-    shadowOffset: {width: 0, height: 2},
-    shadowOpacity: 0.15,
-    shadowRadius: 4,
-    elevation: 3,
-
-  },
-  label: {
-    color: Colors.light.text,
-    fontSize: 16,
-    fontWeight: 500,
+    alignItems: 'center',
+    justifyContent: 'center',
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    backgroundColor: Colors.light.cardBackground,
+    boxShadow: '0px 1px 4px rgba(0, 0, 0, 0.12)',
   },
 });

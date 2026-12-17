@@ -189,7 +189,7 @@ export default function ViewRoomScreen() {
 
   if (loading && !data) {
     return (
-      <Screen>
+      <Screen back>
         <ActivityIndicator />
       </Screen>
     );
@@ -199,7 +199,7 @@ export default function ViewRoomScreen() {
 
   if (error || !room) {
     return (
-      <Screen>
+      <Screen back>
         <ThemedText themeColor="textSecondary">
           {error ? `Kunde inte hämta rummet: ${error}` : 'Rummet hittades inte.'}
         </ThemedText>
@@ -208,8 +208,7 @@ export default function ViewRoomScreen() {
   }
 
   return (
-    <Screen scroll>
-      <ThemedText type="title">{room.name}</ThemedText>
+    <Screen scroll back headerTitle={room.name}>
 
       <BudgetCard
         scope="room"

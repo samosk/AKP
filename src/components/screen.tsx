@@ -9,19 +9,21 @@ type ScreenProps = {
   /** Sätt på sidor med vanligt innehåll som kan bli högre än skärmen.
    *  Sätt INTE på sidor som har en FlatList, den scrollar själv. */
   scroll?: boolean;
-  /** Visar en tillbaka-knapp överst. `true` ger "Tillbaka", en sträng ger egen text, t.ex. "Mina projekt". */
+  /** Fast bakåtknapp. En sträng anger en egen skärmläsartext. */
   back?: boolean | string;
+  /** Fast rubrik bredvid bakåtknappen. */
+  headerTitle?: string;
 };
 
-export function Screen({ children, scroll = false, back = false }: ScreenProps) {
+export function Screen({ children, scroll = false, back = false, headerTitle }: ScreenProps) {
   const contentStyle = [styles.content, back && styles.contentBelowBack];
 
   return (
     <ThemedView style={styles.container}>
       <SafeAreaView style={styles.safeArea}>
-        
         <AppHeader
           showBackButton={!!back}
+          title={headerTitle}
           label={typeof back === 'string' ? back : undefined}
         />
 

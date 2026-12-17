@@ -13,7 +13,7 @@ export default function RoomBudgetScreen() {
 
   if (loading && !data) {
     return (
-      <Screen>
+      <Screen back>
         <ActivityIndicator />
       </Screen>
     );
@@ -23,7 +23,7 @@ export default function RoomBudgetScreen() {
 
   if (error || !room) {
     return (
-      <Screen>
+      <Screen back>
         <ThemedText themeColor="textSecondary">
           {error ? `Kunde inte hämta budgeten: ${error}` : 'Rummet hittades inte.'}
         </ThemedText>
@@ -32,7 +32,7 @@ export default function RoomBudgetScreen() {
   }
 
   return (
-    <Screen scroll>
+    <Screen scroll back headerTitle="Rumsbudget">
       <BudgetOverview scope="room" budget={room.budget} sold={room.sold} parts={room.categories} />
     </Screen>
   );

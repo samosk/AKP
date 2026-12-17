@@ -1,29 +1,43 @@
 import { BackButton } from '@/components/buttons/back-button';
-import { Platform, StyleSheet, View } from 'react-native';
+import { ThemedText } from '@/components/themed-text';
+import { Spacing } from '@/constants/theme';
+import { StyleSheet, View } from 'react-native';
 
 type Props = {
   label?: string | null;
+  title?: string;
   showBackButton?: boolean;
 };
 
 export function AppHeader({
-  label = 'Tillbaka',
+  label,
+  title,
   showBackButton = false,
 }: Props) {
   if (!showBackButton) return null;
 
   return (
     <View style={styles.header}>
-      <BackButton label={label} />
+      <View>
+        <BackButton label={label} />
+      </View>
+      {!!title && (
+        <ThemedText type="title" accessibilityRole="header" style={styles.title}>
+          {title}
+        </ThemedText>
+      )}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   header: {
-    height: Platform.OS === 'ios' ? 54 : 56,
+    paddingTop: Spacing.three,
+    paddingBottom: Spacing.two,
+    gap: 12,
     width: '100%',
     flexDirection: 'row',
     alignItems: 'center',
   },
+  title: { flex: 1 },
 });

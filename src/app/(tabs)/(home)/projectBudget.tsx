@@ -16,7 +16,7 @@ export default function ProjectBudgetScreen() {
 
   if (loading && !data) {
     return (
-      <Screen>
+      <Screen back>
         <ActivityIndicator />
       </Screen>
     );
@@ -24,7 +24,7 @@ export default function ProjectBudgetScreen() {
 
   if (error || !data) {
     return (
-      <Screen>
+      <Screen back>
         <ThemedText themeColor="textSecondary">
           {error ? `Kunde inte hämta budgeten: ${error}` : 'Inget projekt är valt.'}
         </ThemedText>
@@ -47,7 +47,7 @@ export default function ProjectBudgetScreen() {
   }
 
   return (
-    <Screen scroll>
+    <Screen scroll back headerTitle="Projektbudget">
       <BudgetOverview
         scope="project"
         budget={data.budget}

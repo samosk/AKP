@@ -7,6 +7,7 @@ const colors = Colors.light;
 
 export type BudgetCardProps = {
   scope: 'project' | 'room';
+  hideHeader?: boolean;
   title?: string; // t.ex. rummets namn i stället för "Rumsbudget"
   accentColor?: string; // kant till vänster, samma färg som i cirkeldiagrammet
   budget: number | null; // både projects.budget och rooms.budget kan vara tomma
@@ -68,7 +69,7 @@ function Fill({ kind }: { kind: SegmentKind }) {
 }
 
 export function BudgetCard({
-  scope, title: customTitle, accentColor, budget, spent, planned, sold = 0, onPress,
+  scope, title: customTitle, hideHeader = false, accentColor, budget, spent, planned, sold = 0, onPress,
 }: BudgetCardProps) {
   const title = customTitle ?? (scope === 'project' ? 'Projektbudget' : 'Rumsbudget');
   const hasBudget = budget !== null && budget > 0;
@@ -97,10 +98,12 @@ export function BudgetCard({
         pressed && styles.pressed,
       ]}
     >
-      <View style={styles.header}>
-        <Text style={styles.label}>{title}</Text>
-        {onPress && <MaterialCommunityIcons name="chevron-right" size={24} color={colors.titleText} />}
-      </View>
+      {!hideHeader && (
+        <View style={styles.header}>
+          <Text style={styles.label}>{title}</Text>
+          {onPress && <MaterialCommunityIcons name="chevron-right" size={24} color={colors.titleText} />}
+        </View>
+      )}
 
       <Text style={styles.spent}>{formatKr(spent)}</Text>
       <Text style={styles.muted}>{hasBudget ? `av ${formatKr(budget)}` : 'Ingen budget angiven'}</Text>
