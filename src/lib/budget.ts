@@ -34,6 +34,8 @@ export type RoomBudget = {
 };
 
 export type ProjectBudget = {
+  projectId: string;
+  projectName: string;
   budget: number | null;
   sold: number;
   spent: number;
@@ -83,7 +85,7 @@ export function computeBudget(input: {
   floors: FloorRow[];
   products: ProductRow[];
   services: ServiceRow[];
-}): ProjectBudget {
+}): Omit<ProjectBudget, 'projectId' | 'projectName'> {
   // Sorteringen styr diagrammens färger, så den måste vara densamma varje gång
   const floors = [...input.floors].sort((a, b) => a.floor_number - b.floor_number);
   const rooms = floors.flatMap((floor) =>
@@ -169,7 +171,7 @@ export function computeBudget(input: {
 
 export async function fetchProjectBudget(projectId: string): Promise<ProjectBudget> {
   const [project, floors, products, services] = await Promise.all([
-    supabase.from('projects').select('budget').eq('id', projectId).single(),
+    supabase.from('projects').select('name, budget').eq('id', projectId).single(),
     supabase
       .from('floors')
       .select('floor_number, rooms(id, room_name, budget, categories(id, category_name))')
@@ -188,10 +190,11 @@ export async function fetchProjectBudget(projectId: string): Promise<ProjectBudg
   if (failure) throw failure;
   if (!project.data) throw new Error('Projektet hittades inte');
 
-  return computeBudget({
+  const budget = computeBudget({
     projectBudget: project.data.budget == null ? null : Number(project.data.budget),
     floors: (floors.data ?? []) as unknown as FloorRow[],
     products: (products.data ?? []) as unknown as ProductRow[],
     services: (services.data ?? []) as unknown as ServiceRow[],
   });
+  return { ...budget, projectId, projectName: project.data.name };
 }

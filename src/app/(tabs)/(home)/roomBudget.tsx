@@ -1,10 +1,11 @@
+import { BackButton } from '@/components/buttons/back-button';
 import { BudgetOverview } from '@/components/budget-overview';
 import { Screen } from '@/components/screen';
 import { ThemedText } from '@/components/themed-text';
 import { useProjectBudget } from '@/hooks/use-budget';
 import { useProject } from '@/lib/project-context';
 import { useLocalSearchParams } from 'expo-router';
-import { ActivityIndicator } from 'react-native';
+import { ActivityIndicator, View } from 'react-native';
 
 export default function RoomBudgetScreen() {
   const { roomId } = useLocalSearchParams<{ roomId?: string }>();
@@ -14,6 +15,7 @@ export default function RoomBudgetScreen() {
   if (loading && !data) {
     return (
       <Screen>
+        <BackButton />
         <ActivityIndicator />
       </Screen>
     );
@@ -24,6 +26,7 @@ export default function RoomBudgetScreen() {
   if (error || !room) {
     return (
       <Screen>
+        <BackButton />
         <ThemedText themeColor="textSecondary">
           {error ? `Kunde inte hämta budgeten: ${error}` : 'Rummet hittades inte.'}
         </ThemedText>
@@ -33,6 +36,14 @@ export default function RoomBudgetScreen() {
 
   return (
     <Screen scroll>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+        <View>
+          <BackButton />
+        </View>
+        <ThemedText type="title" accessibilityRole="header" style={{ flex: 1 }}>
+          Rumsbudget
+        </ThemedText>
+      </View>
       <BudgetOverview scope="room" budget={room.budget} sold={room.sold} parts={room.categories} />
     </Screen>
   );

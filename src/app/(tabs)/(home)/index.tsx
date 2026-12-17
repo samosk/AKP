@@ -1,22 +1,15 @@
-import { ActivityIndicator, Text } from 'react-native';
+import { ActivityIndicator, View } from 'react-native';
 
 import { DynamicButton } from '@/components/buttons/dynamic-button';
-import ProfilePics from '@/components/buttons/profile-pics';
+import { MyProjectsButton } from '@/components/buttons/my-projects-button';
 import { BudgetCard } from '@/components/cards/budget-card';
 import { FloorDropdown } from '@/components/dropdowns/floor-dropdown';
-import { NavButton } from '@/components/nav-button';
 import { Screen } from '@/components/screen';
 import { ThemedText } from '@/components/themed-text';
 import { useProjectBudget } from '@/hooks/use-budget';
 import { useFloors } from '@/hooks/use-floors';
 import { useProject } from '@/lib/project-context';
 import { useRouter } from 'expo-router';
-
-const testImages = [
-	{ uri: 'https://i.pravatar.cc/150?img=47' },
-	{ uri: 'https://i.pravatar.cc/150?img=12' },
-	{ uri: 'https://i.pravatar.cc/150?img=33' },
-];
 
 export default function HomeScreen() {
 	const router = useRouter();
@@ -26,10 +19,10 @@ export default function HomeScreen() {
 
 	return (
 		<Screen scroll={true}>
-			<ThemedText type="title">
-				Helloing, här startar appen (Projektsidan)
+			<MyProjectsButton />
+			<ThemedText type="title" accessibilityRole="header">
+				{data?.projectId === projectId ? data.projectName?.trim() || 'Projekt' : 'Projekt'}
 			</ThemedText>
-
 
 			<BudgetCard
 				scope="project"
@@ -40,7 +33,15 @@ export default function HomeScreen() {
 				onPress={() => router.push('/projectBudget')}
 			/>
 
-			<ThemedText type="heading">Rumöversikt</ThemedText>
+			<View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+				<ThemedText type="heading">Rumsöversikt</ThemedText>
+				<View style={{ marginLeft: 'auto', maxWidth: '100%' }}>
+					<DynamicButton
+						label="Lägg till rum +"
+						onPress={() => router.push({ pathname: '/addRoom', params: { projectId } })}
+					/>
+				</View>
+			</View>
 
 			{floorsLoading && floors.length === 0 && <ActivityIndicator />}
 			{floorsError && (
@@ -50,49 +51,13 @@ export default function HomeScreen() {
 			)}
 			{!floorsLoading && !floorsError && floors.length === 0 && (
 				<ThemedText themeColor="textSecondary">
-					Inga våningar eller rum ännu. Lägg till ditt första rum nedan.
+					Inga våningar eller rum ännu. Lägg till ditt första rum.
 				</ThemedText>
 			)}
 			{floors.map((floor) => (
 				<FloorDropdown key={floor.id} floor={floor} />
 			))}
 
-			<DynamicButton
-				label="Lägg till rum +"
-				onPress={() => router.push({ pathname: '/addRoom', params: { projectId } })}
-			/>
-
-			<NavButton href="/projectList" label="Mina projekt" />
-
-			{/* Tillfälligt test av ProfilePics */}
-
-			<Text>Projektkort</Text>
-			<ProfilePics
-				images={testImages.slice(0, 2)}
-				size={26}
-			/>
-
-			<Text>Projektvy</Text>
-			<ProfilePics
-				images={testImages.slice(0, 2)}
-				size={56}
-				stacked
-				borderWidth={3}
-			/>
-
-			<Text>Tre överlappande profilbilder</Text>
-			<ProfilePics
-				images={testImages}
-				size={48}
-				stacked
-				overlap={0.3}
-			/>
-
-			<Text>Enskild profilbild</Text>
-			<ProfilePics
-				images={[testImages[0]]}
-				size={44}
-			/>
 		</Screen>
 	);
 }

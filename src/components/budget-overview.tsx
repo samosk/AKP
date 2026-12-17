@@ -42,7 +42,7 @@ export function BudgetOverview({ scope, budget, sold = 0, parts, onPartPress }: 
 
   return (
     <>
-      <BudgetCard scope={scope} budget={budget} spent={total.spent} planned={total.planned} sold={sold} />
+      <BudgetCard hideHeader scope={scope} budget={budget} spent={total.spent} planned={total.planned} sold={sold} />
 
       <View style={styles.card}>
         <DonutChart segments={segments} />
