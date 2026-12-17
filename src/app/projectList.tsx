@@ -1,20 +1,24 @@
+import ProfilePics from "@/components/buttons/profile-pics";
 import { ProjectCard } from "@/components/cards/project-card";
 import { EditProjectModal } from "@/components/modals/edit-project-modal";
 import { NavButton } from "@/components/nav-button";
 import { Screen } from "@/components/screen";
+import { ThemedText } from "@/components/themed-text";
+import { Spacing } from "@/constants/theme";
+import { useProfile } from "@/hooks/use-profile";
 import { fetchProjectBudget } from "@/lib/budget";
 import { useProject } from "@/lib/project-context";
 
 import {
-  fetchProjectMembers,
-  fetchProjects,
-  type Project,
-  type ProjectMember,
+	fetchProjectMembers,
+	fetchProjects,
+	type Project,
+	type ProjectMember,
 } from "@/lib/projects";
 
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useState } from "react";
-import { ActivityIndicator, Text } from "react-native";
+import { ActivityIndicator, Text, View } from "react-native";
 
 type ProjectItem = Project & {
   members: ProjectMember[];
@@ -26,6 +30,8 @@ export default function ProjectListScreen() {
 
   // Hämtar även ID för det aktiva projektet.
   const { projectId, setProjectId } = useProject();
+
+	const { profile } = useProfile();
 
   const [projects, setProjects] = useState<ProjectItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -85,9 +91,20 @@ export default function ProjectListScreen() {
 
   return (
     <Screen scroll>
-      <Text style={{ fontSize: 25 }}>
-        Här kan man se en lista av alla sina projekt
-      </Text>
+			<View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+				<ThemedText type="title" style={{ marginBottom: Spacing.two }}>
+        Projekt
+      	</ThemedText>
+
+				<ProfilePics
+					images={[profile?.pfpUrl ? { uri: profile.pfpUrl } : null]}
+					names={[profile?.username]}
+					size={44}
+					onPress={() => router.push('/profile')}
+					accessibilityLabel="Öppna profil"
+				/>
+			</View>
+      
 
       <NavButton href="/(tabs)/(home)" label="Startsida" />
 

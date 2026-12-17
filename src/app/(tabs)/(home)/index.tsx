@@ -1,4 +1,4 @@
-import { ActivityIndicator, Alert, Button, Text } from 'react-native';
+import { ActivityIndicator, Text } from 'react-native';
 
 import { DynamicButton } from '@/components/buttons/dynamic-button';
 import ProfilePics from '@/components/buttons/profile-pics';
@@ -10,7 +10,6 @@ import { ThemedText } from '@/components/themed-text';
 import { useProjectBudget } from '@/hooks/use-budget';
 import { useFloors } from '@/hooks/use-floors';
 import { useProject } from '@/lib/project-context';
-import { supabase } from '@/lib/supabase';
 import { useRouter } from 'expo-router';
 
 const testImages = [
@@ -25,10 +24,6 @@ export default function HomeScreen() {
 	const { data } = useProjectBudget(projectId);
 	const { floors, loading: floorsLoading, error: floorsError } = useFloors(projectId);
 
-	async function handleLogout() {
-		const { error } = await supabase.auth.signOut();
-		if (error) Alert.alert('Kunde inte logga ut', error.message);
-	}
 	return (
 		<Screen scroll={true}>
 			<ThemedText type="title">
@@ -98,9 +93,6 @@ export default function HomeScreen() {
 				images={[testImages[0]]}
 				size={44}
 			/>
-
-			<Button title="Log out" onPress={handleLogout} />
-
 		</Screen>
 	);
 }
