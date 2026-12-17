@@ -1,6 +1,6 @@
 import { Ionicons } from "@expo/vector-icons";
 import { Link } from "expo-router";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import {
   Pressable,
   StyleSheet,
@@ -34,6 +34,7 @@ export type FloorDropdownData = {
 };
 
 type RoomSelection = {
+  renderRoom?: (room: FloorRoom, checked: boolean) => ReactNode;
   selectedRoomIds: ReadonlySet<string>;
   onToggleRoom: (roomId: string) => void;
   initiallyExpanded?: boolean;
@@ -134,6 +135,13 @@ export function FloorDropdown({
 
           {floor.rooms.map((room) => {
             const checked = selection?.selectedRoomIds.has(room.id) ?? false;
+            if (selection?.renderRoom) {
+              return (
+                <View key={room.id} style={styles.room}>
+                  {selection.renderRoom(room, checked)}
+                </View>
+              );
+            }
             const row = (
               <Pressable
                 key={room.id}

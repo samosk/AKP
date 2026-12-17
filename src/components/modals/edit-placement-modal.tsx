@@ -2,6 +2,7 @@ import { Colors, Spacing } from '@/constants/theme';
 import { useProject } from '@/lib/project-context';
 
 import {
+  fetchPlacementFloors,
   fetchPlacements,
   savePlacements,
   type ItemKind,
@@ -19,8 +20,11 @@ import {
   View,
 } from 'react-native';
 
+import { CloseButton } from '../buttons/close-button';
+import { DynamicButton } from '../buttons/dynamic-button';
+import { FloorDropdown } from '../dropdowns/floor-dropdown';
+import { SelectCategoryModal } from './select-category-modal';
 import { DeleteButton } from '../buttons/delete-button';
-import { EditButton } from '../buttons/edit-button';
 
 const colors = Colors.light;
 
@@ -28,6 +32,7 @@ const colors = Colors.light;
 export type { Placement } from '@/lib/placements';
 
 export type EditPlacementModalProps = {
+  floors?: Awaited<ReturnType<typeof fetchPlacementFloors>>;
   visible: boolean;
   title: string;
   placements: Placement[];
@@ -37,7 +42,8 @@ export type EditPlacementModalProps = {
   onClose: () => void;
   onSave: (
     placements: Placement[],
-    deleteItem: boolean
+    deleteItem: boolean,
+    additions?: Parameters<typeof savePlacements>[6]
   ) => void | Promise<void>;
 };
 
@@ -52,6 +58,7 @@ export function EditPlacementModal(
 function EditPlacementContent({
   visible,
   title,
+  floors,
   placements,
   unitPrice,
   unit = 'st',
@@ -101,6 +108,32 @@ function EditPlacementContent({
     );
   }
 
+  const rooms = floors?.flatMap(floor => floor.rooms) ?? [];
+  const selectedRoomIds = new Set(draft.flatMap(row => row.roomId ? [row.roomId] : []));
+  const originalIds = new Set(placements.map(row => row.id));
+  const ungrouped = draft.filter(row => !rooms.some(room => room.id === row.roomId));
+
+  function toggleRoom(roomId: string) {
+    if (savingRef.current) return;
+    setError('');
+    setDraft(current => {
+      if (current.some(row => row.roomId === roomId)) {
+        return current.filter(row => row.roomId !== roomId);
+      }
+      const previous = placements.filter(row => row.roomId === roomId);
+      if (previous.length) return [...current, ...previous];
+      const room = rooms.find(item => item.id === roomId);
+      if (!room) return current;
+      return [...current, {
+        id: 'new:' + roomId,
+        roomId,
+        roomName: room.room_name,
+        categoryName: null,
+        amount: 1,
+      }];
+    });
+  }
+
   const totalAmount = draft.reduce(
     (sum, placement) => sum + placement.amount,
     0
@@ -116,12 +149,22 @@ function EditPlacementContent({
       return;
     }
 
+    const additions = [];
+    for (const row of draft) {
+      if (originalIds.has(row.id)) continue;
+      if (!row.roomId || !row.categoryName?.trim()) {
+        setError('Välj kategori för ' + row.roomName + '.');
+        return;
+      }
+      additions.push({ roomId: row.roomId, categoryName: row.categoryName, amount: row.amount });
+    }
+
     savingRef.current = true;
     setSaving(true);
     setError('');
 
     try {
-      await onSave(draft, confirmDelete);
+      await onSave(draft.filter(row => originalIds.has(row.id)), confirmDelete, additions);
     } catch (e) {
       setError(
         (e as { message?: string }).message ??
@@ -144,20 +187,70 @@ function EditPlacementContent({
     }
   }
 
+  function placementRow(room: typeof rooms[number], row?: Placement) {
+    return (
+      <View key={row?.id ?? room.id} style={styles.placement}>
+        <View style={styles.roomHeader}>
+          <Pressable
+            style={styles.roomChoice}
+            accessibilityRole="checkbox"
+            accessibilityState={{ checked: !!row }}
+            onPress={() => toggleRoom(room.id)}
+          >
+            <View style={[styles.indicator, !!row && styles.selected]} />
+            <Text style={styles.roomName}>{room.room_name}</Text>
+          </Pressable>
+          {row && (
+            <View style={styles.controls}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={'Minska antal i ' + room.room_name}
+                disabled={saving || row.amount <= step}
+                style={[styles.quantityButton, row.amount <= step && styles.disabled]}
+                onPress={() => changeAmount(row.id, -step)}
+              >
+                <Text style={styles.quantitySymbol}>−</Text>
+              </Pressable>
+              <Text style={styles.amount}>{row.amount.toLocaleString('sv-SE')} {unit}</Text>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={'Öka antal i ' + room.room_name}
+                disabled={saving}
+                style={styles.quantityButton}
+                onPress={() => changeAmount(row.id, step)}
+              >
+                <Text style={styles.quantitySymbol}>+</Text>
+              </Pressable>
+            </View>
+          )}
+        </View>
+        {row && (
+          <SelectCategoryModal
+            roomType={room.room_type ?? undefined}
+            existingCategories={room.categories.map(category => category.category_name)}
+            selectedCategory={row.categoryName ?? ''}
+            onSelect={categoryName => {
+              setError('');
+              setDraft(current => current.map(item =>
+                item.id === row.id ? { ...item, categoryName } : item
+              ));
+            }}
+          />
+        )}
+      </View>
+    );
+  }
+
   return (
-    <Modal
-      visible={visible}
-      transparent
-      animationType="fade"
-      onRequestClose={cancel}
-    >
+    <Modal visible={visible} transparent animationType="fade" onRequestClose={cancel}>
       <View style={styles.overlay}>
         <View style={styles.modal}>
-          <Text style={styles.title}>
-            {confirmDelete
-              ? `Ta bort hela ${noun}?`
-              : title}
-          </Text>
+          <View style={styles.header}>
+            <CloseButton onPress={cancel} />
+            <Text style={styles.title}>
+              {confirmDelete ? 'Ta bort hela ' + noun + '?' : title}
+            </Text>
+          </View>
 
           {confirmDelete ? (
             <Text style={styles.warning}>
@@ -167,74 +260,46 @@ function EditPlacementContent({
             </Text>
           ) : (
             <>
-              <Text style={styles.subtitle}>
-                {kind === 'product'
-                  ? 'Antal per rum och kategori'
-                  : 'Tjänstens rum och kategorier'}
-              </Text>
-
-              <ScrollView style={styles.roomList}>
-                {draft.map(placement => (
-                  <View
-                    key={placement.id}
-                    style={styles.room}
-                  >
-                    <DeleteButton
-                      onDelete={() =>
-                        removePlacement(placement.id)
-                      }
-                    />
-
-                    <Text style={styles.roomName}>
-                      {placement.roomName}
-                    </Text>
-
-                    {/* Antal gäller endast produkter. */}
-                    {kind === 'product' && (
-                      <>
-                        <Pressable
-                          disabled={saving}
-                          style={styles.quantityButton}
-                          onPress={() =>
-                            changeAmount(
-                              placement.id,
-                              -step
-                            )
-                          }
-                          accessibilityLabel="Minska antal"
-                        >
-                          <Text style={styles.quantitySymbol}>
-                            −
-                          </Text>
-                        </Pressable>
-
-                        <Text style={styles.amount}>
-                          {placement.amount}
-                        </Text>
-
-                        <Pressable
-                          disabled={saving}
-                          style={styles.quantityButton}
-                          onPress={() =>
-                            changeAmount(
-                              placement.id,
-                              step
-                            )
-                          }
-                          accessibilityLabel="Öka antal"
-                        >
-                          <Text style={styles.quantitySymbol}>
-                            +
-                          </Text>
-                        </Pressable>
-                      </>
+              <ScrollView
+                style={styles.roomList}
+                contentContainerStyle={styles.listContent}
+                keyboardShouldPersistTaps="handled"
+                pointerEvents={saving ? 'none' : 'auto'}
+              >
+                <Text style={styles.heading}>
+                  {floors ? 'Rumöversikt' : 'Rum och kategorier'}
+                </Text>
+                {floors?.map((floor, index) => (
+                  <FloorDropdown
+                    key={floor.id}
+                    floor={floor}
+                    selection={{
+                      selectedRoomIds,
+                      onToggleRoom: toggleRoom,
+                      initiallyExpanded: index === 0,
+                      renderRoom: ({ id }, checked) => {
+                        const room = floor.rooms.find(item => item.id === id);
+                        if (!room) return null;
+                        if (!checked) return placementRow(room);
+                        return draft.filter(row => row.roomId === id)
+                          .map(row => placementRow(room, row));
+                      },
+                    }}
+                  />
+                ))}
+                {ungrouped.map(row => (
+                  <View key={row.id} style={styles.roomHeader}>
+                    <Text style={styles.roomName}>{row.roomName}</Text>
+                    {kind === 'service' ? (
+                      <DeleteButton onDelete={() => removePlacement(row.id)} />
+                    ) : (
+                      <Text style={styles.subtitle}>{row.amount} {unit}</Text>
                     )}
                   </View>
                 ))}
-
-                {draft.length === 0 && (
+                {!draft.length && (
                   <Text style={styles.subtitle}>
-                    Inga placeringar kvar
+                    Inga placeringar kvar. Om du sparar får du bekräfta att hela {noun} ska tas bort.
                   </Text>
                 )}
               </ScrollView>
@@ -276,35 +341,11 @@ function EditPlacementContent({
             </Text>
           )}
 
-          <View style={styles.actions}>
-            <Pressable
-              style={styles.cancelButton}
-              disabled={saving}
-              onPress={cancel}
-            >
-              <Text style={styles.cancelText}>
-                Avbryt
-              </Text>
-            </Pressable>
-
-            <Pressable
-              style={[
-                styles.saveButton,
-                confirmDelete && styles.deleteConfirm,
-                saving && styles.disabled,
-              ]}
-              disabled={saving}
-              onPress={handleSave}
-            >
-              <Text style={styles.saveText}>
-                {saving
-                  ? 'Sparar...'
-                  : confirmDelete
-                    ? 'Ta bort'
-                    : 'Spara'}
-              </Text>
-            </Pressable>
-          </View>
+          <DynamicButton
+            label={saving ? 'Sparar...' : confirmDelete ? 'Ta bort hela ' + noun : 'Spara'}
+            disabled={saving}
+            onPress={handleSave}
+          />
         </View>
       </View>
     </Modal>
@@ -335,6 +376,7 @@ export function ConnectedPlacementEditor({
     itemId: string;
     kind: ItemKind;
     placements: Placement[];
+    floors: EditPlacementModalProps['floors'];
   } | null>(null);
 
   const [opening, setOpening] = useState(false);
@@ -348,17 +390,17 @@ export function ConnectedPlacementEditor({
     setError('');
 
     try {
-      const placements = await fetchPlacements(
-        projectId,
-        itemId,
-        kind
-      );
+      const [placements, floors] = await Promise.all([
+        fetchPlacements(projectId, itemId, kind),
+        kind === 'product' ? fetchPlacementFloors(projectId) : undefined,
+      ]);
 
       setEditor({
         projectId,
         itemId,
         kind,
         placements,
+        floors,
       });
     } catch (e) {
       setError(
@@ -382,7 +424,7 @@ export function ConnectedPlacementEditor({
 
   return (
     <View style={{ gap: Spacing.two }}>
-      <EditButton
+      <DynamicButton
         label={opening ? 'Hämtar...' : 'Redigera'}
         onPress={open}
       />
@@ -406,17 +448,19 @@ export function ConnectedPlacementEditor({
           }
           kind={kind}
           placements={active.placements}
+          floors={active.floors}
           unit={unit}
           unitPrice={unitPrice}
           onClose={() => setEditor(null)}
-          onSave={async (updated, deleteItem) => {
+          onSave={async (updated, deleteItem, additions) => {
             const result = await savePlacements(
               active.projectId,
               active.itemId,
               active.kind,
               active.placements,
               updated,
-              deleteItem
+              deleteItem,
+              additions
             );
 
             setEditor(null);
@@ -444,57 +488,28 @@ const styles = StyleSheet.create({
     maxHeight: '80%',
   },
 
-  title: {
-    fontSize: 22,
-    fontWeight: '700',
-    color: colors.titleText,
+  header: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
+  title: { flex: 1, fontSize: 22, fontWeight: '700', color: colors.titleText },
+  heading: { fontSize: 20, fontWeight: '700', color: colors.titleText },
+  subtitle: { fontSize: 14, color: colors.textSecondary },
+  roomList: { flexShrink: 1 },
+  listContent: { gap: Spacing.three, padding: Spacing.two },
+  roomHeader: { flexDirection: 'row', alignItems: 'center', gap: Spacing.one, minHeight: 48 },
+  roomChoice: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44 },
+  roomName: { flex: 1, fontSize: 17, fontWeight: '700', color: colors.titleText },
+  indicator: {
+    width: 22, height: 22, borderRadius: 11,
+    borderWidth: 1, borderColor: colors.textSecondary,
   },
-
-  subtitle: {
-    fontSize: 14,
-    color: colors.textSecondary,
-  },
-
-  roomList: {
-    flexGrow: 0,
-  },
-
-  room: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: colors.backgroundElement,
-    borderRadius: 8,
-    padding: Spacing.two,
-    gap: Spacing.two,
-    marginBottom: Spacing.two,
-  },
-
-  roomName: {
-    flex: 1,
-    fontSize: 14,
-    color: colors.titleText,
-  },
-
+  selected: { backgroundColor: colors.blue, borderColor: colors.blue },
+  placement: { gap: Spacing.one, paddingVertical: Spacing.one },
+  controls: { flexDirection: 'row', alignItems: 'center', flexShrink: 1 },
   quantityButton: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    backgroundColor: colors.textSecondary,
-    alignItems: 'center',
-    justifyContent: 'center',
+    width: 44, height: 44, borderRadius: 22, backgroundColor: colors.backgroundElement,
+    alignItems: 'center', justifyContent: 'center',
   },
-
-  quantitySymbol: {
-    fontSize: 20,
-    color: colors.white,
-  },
-
-  amount: {
-    minWidth: 24,
-    textAlign: 'center',
-    fontSize: 16,
-    color: colors.text,
-  },
+  quantitySymbol: { fontSize: 22, color: colors.titleText },
+  amount: { minWidth: 42, flexShrink: 1, textAlign: 'center', fontSize: 16, color: colors.text },
 
   summary: {
     flexDirection: 'row',
@@ -506,42 +521,6 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: '700',
     color: colors.titleText,
-  },
-
-  actions: {
-    flexDirection: 'row',
-    gap: Spacing.two,
-  },
-
-  cancelButton: {
-    flex: 1,
-    padding: Spacing.three,
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: colors.blue,
-    alignItems: 'center',
-  },
-
-  saveButton: {
-    flex: 1,
-    padding: Spacing.three,
-    borderRadius: 8,
-    backgroundColor: colors.blue,
-    alignItems: 'center',
-  },
-
-  cancelText: {
-    color: colors.blue,
-    fontWeight: '600',
-  },
-
-  saveText: {
-    color: colors.white,
-    fontWeight: '600',
-  },
-
-  deleteConfirm: {
-    backgroundColor: '#FF3B30',
   },
 
   warning: {

@@ -1,4 +1,5 @@
-import { Pressable, StyleSheet, Text } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { Pressable, StyleSheet } from 'react-native';
 
 export type DeleteButtonProps = {
   onDelete: () => void;
@@ -9,29 +10,23 @@ export function DeleteButton({ onDelete }: DeleteButtonProps) {
     <Pressable
       onPress={onDelete}
       accessibilityRole="button"
-      accessibilityLabel="Ta bort instans"
-      hitSlop={8}
+      accessibilityLabel="Ta bort placering"
       style={({ pressed }) => [
         styles.button,
         pressed && styles.pressed,
       ]}
     >
-      <Text style={styles.label}>×</Text>
+      <Ionicons name="trash-outline" size={22} color="#FF3B30" />
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
   button: {
-    width: 28,
-    height: 28,
+    width: 44,
+    height: 44,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-
-  label: {
-    fontSize: 26,
-    color: '#FF3B30',
   },
 
   pressed: {
