@@ -1,7 +1,7 @@
 import { Colors } from '@/constants/theme';
 import { Ionicons } from '@expo/vector-icons';
 import { useState } from 'react';
-import { Image, type ImageSourcePropType, Text, View } from 'react-native';
+import { Image, type ImageSourcePropType, Pressable, Text, View } from 'react-native';
 
 export type ProfileImage = ImageSourcePropType | null | undefined;
 
@@ -14,6 +14,9 @@ type ProfilePicsProps = {
   spacing?: number;
   borderWidth?: number;
   maxVisible?: number;
+  /** Om den anges fungerar bilderna som en knapp. Utan den är de bara bilder. */
+  onPress?: () => void;
+  accessibilityLabel?: string; // beskrivning av knappen, t.ex. "Öppna profil"
 };
 
 function Avatar({ image, name, size }: {
@@ -77,12 +80,14 @@ export default function ProfilePics({
   spacing = 6,
   borderWidth = 2,
   maxVisible = 3,
+  onPress,
+  accessibilityLabel,
 }: ProfilePicsProps) {
   const count = Math.max(images.length, names.length);
   const visible = Math.min(count, Math.max(0, Math.floor(maxVisible)));
   const extra = count - visible;
 
-  return (
+  const content = (
     <View style={{ flexDirection: 'row', alignItems: 'center' }}>
       {Array.from(
         { length: visible + Number(extra > 0) },
@@ -94,7 +99,8 @@ export default function ProfilePics({
           return (
             <View
               key={index}
-              accessible
+              // Som knapp är det hela gruppen som läses upp, inte varje bild för sig
+              accessible={!onPress}
               accessibilityLabel={
                 overflow
                   ? `${extra} ytterligare personer`
@@ -139,5 +145,19 @@ export default function ProfilePics({
         }
       )}
     </View>
+  );
+
+  if (!onPress) return content;
+
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel ?? 'Öppna'}
+      hitSlop={8}
+      style={({ pressed }) => pressed && { opacity: 0.7 }}
+    >
+      {content}
+    </Pressable>
   );
 }
