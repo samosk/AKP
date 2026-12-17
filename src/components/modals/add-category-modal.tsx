@@ -10,7 +10,7 @@ export type AddCategoryModalProps = {
   roomType: string;
   existingCategories: string[];
   predefinedCategories?: string[];
-  onSave?: () => void;
+  onSave?: (category: { id: string; name: string }) => void;
 };
 
 export function AddCategoryModal({
@@ -40,16 +40,19 @@ export function AddCategoryModal({
     setErrorMessage('');
 
     try {
-      const { error } = await supabase
+      const { data, error } = await supabase
         .from('categories')
         .insert({
           room_id: roomId,
           category_name: categoryName,
-        });
+        })
+        .select('id, category_name')
+        .single();
 
       if (error) throw error;
 
       setVisible(false);
+      onSave?.({ id: data.id, name: data.category_name });
     } catch (error) {
       console.error(error);
       setErrorMessage('Kunde inte spara kategorin.');
@@ -58,7 +61,6 @@ export function AddCategoryModal({
       setSaving(false);
     }
 
-    onSave?.();
   }
 
   return (

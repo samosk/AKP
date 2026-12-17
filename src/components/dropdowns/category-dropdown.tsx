@@ -72,8 +72,13 @@ export function CategoryDropdown({ category }: { category: CategoryDropdownData 
     productsHeight.set(layout.height);
   }
 
-  if ((category.products?.length ?? category.services?.length ?? 0) === 0) {
-    return null;
+  const productCount = category.products?.length ?? 0;
+  if (productCount === 0 && !category.services?.length) {
+    return (
+      <View style={[styles.card, styles.row, styles.header]}>
+        <Text style={styles.title}>{category.name}</Text>
+      </View>
+    );
   }
 
   return (
@@ -85,7 +90,14 @@ export function CategoryDropdown({ category }: { category: CategoryDropdownData 
         style={({ pressed }) => pressed && styles.pressed}
       >
         <Animated.View style={[styles.row, styles.header, headerStyle]}>
-          <Text style={styles.title}>{category.name}</Text>
+          <Text style={styles.title}>
+            {category.name}
+            {productCount > 0 && (
+              <Text style={styles.productCount}>
+                {` (${productCount} ${productCount === 1 ? "produkt" : "produkter"})`}
+              </Text>
+            )}
+          </Text>
           <Animated.View style={chevronStyle} aria-hidden>
             <Ionicons
               name="chevron-forward"
@@ -139,6 +151,11 @@ const styles = StyleSheet.create({
     color: Colors.light.titleText,
     fontSize: 20,
     fontWeight: "700",
+  },
+  productCount: {
+    color: Colors.light.textSecondary,
+    fontSize: 16,
+    fontWeight: "400",
   },
   productsViewport: {
     height: 0,
