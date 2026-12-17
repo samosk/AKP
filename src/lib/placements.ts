@@ -4,6 +4,8 @@ export type ItemKind = 'product' | 'service';
 
 export type Placement = {
   id: string;
+  roomId: string | null;
+  categoryName: string | null;
   roomName: string;
   amount: number;
 };
@@ -15,6 +17,7 @@ type PlacementRow = {
   categories: {
     category_name: string;
     rooms: {
+      id: string;
       room_name: string;
       floors: {
         floor_number: number;
@@ -37,7 +40,7 @@ export async function fetchPlacements(
   kind: ItemKind
 ): Promise<Placement[]> {
   const relation =
-    'categories(category_name, rooms(room_name, floors(floor_number, is_basement)))';
+    'categories(category_name, rooms(id, room_name, floors(floor_number, is_basement)))';
 
   const query = kind === 'product'
     ? supabase
@@ -72,6 +75,8 @@ export async function fetchPlacements(
 
     return {
       id: row.id,
+      roomId: room?.id ?? null,
+      categoryName: row.categories?.category_name ?? null,
 
       roomName: [
         room?.room_name ?? 'Okänt rum',
@@ -92,14 +97,39 @@ export async function fetchPlacements(
   });
 }
 
-// Sparar ändrade och borttagna placeringar.
+// Inkludera även rum utan kategorier eller placeringar.
+export async function fetchPlacementFloors(projectId: string): Promise<{
+  id: string;
+  floor_number: number;
+  is_basement: boolean;
+  rooms: {
+    id: string;
+    room_name: string;
+    room_type: string | null;
+    categories: { id: string; category_name: string }[];
+  }[];
+}[]> {
+  const { data, error } = await supabase
+    .from('floors')
+    .select('id, floor_number, is_basement, rooms(id, room_name, room_type, categories(id, category_name))')
+    .eq('project_id', projectId)
+    .order('is_basement')
+    .order('floor_number')
+    .order('room_name', { referencedTable: 'rooms' });
+
+  if (error) throw error;
+  return data ?? [];
+}
+
+// Nya produktplaceringar saknar databas-id tills de sparas.
 export async function savePlacements(
   projectId: string,
   itemId: string,
   kind: ItemKind,
   original: Placement[],
   updated: Placement[],
-  deleteItem = false
+  deleteItem = false,
+  additions: { roomId: string; categoryName: string; amount: number }[] = []
 ): Promise<{ deleted: boolean }> {
   // Kontrollera att placeringarna inte ändrats av någon
   // annan projektmedlem sedan modalen öppnades.
@@ -114,6 +144,8 @@ export async function savePlacements(
     current.every(row =>
       original.some(old =>
         old.id === row.id &&
+        old.roomId === row.roomId &&
+        old.categoryName === row.categoryName &&
         old.amount === row.amount
       )
     );
@@ -141,6 +173,56 @@ export async function savePlacements(
     throw new Error('Ogiltiga placeringar.');
   }
 
+  const categoryChanges = updated.filter(row =>
+    row.categoryName !== originalById.get(row.id)?.categoryName
+  );
+  const pending: {
+    placementId?: string;
+    roomId: string;
+    name: string;
+    amount: number;
+    categoryId?: string;
+  }[] = [];
+  if (additions.length || categoryChanges.length) {
+    if (kind !== 'product' || deleteItem) {
+      throw new Error('Kan inte lägga till produktplaceringar.');
+    }
+    const floors = await fetchPlacementFloors(projectId);
+    const rooms = new Map(floors.flatMap(floor =>
+      floor.rooms.map(room => [room.id, room] as const)
+    ));
+    const occupied = new Set(current.map(row => row.roomId));
+    for (const row of [...additions, ...categoryChanges]) {
+      const { roomId, categoryName, amount } = row;
+      const placementId = 'id' in row ? row.id : undefined;
+      const room = roomId && rooms.get(roomId);
+      const name = categoryName?.trim();
+      if (!room || !name || !Number.isFinite(amount) || amount <= 0) {
+        throw new Error('Kontrollera rum, kategori och antal.');
+      }
+      if (placementId) {
+        if (originalById.get(placementId)?.roomId !== roomId) {
+          throw new Error('Placeringen tillhör ett annat rum.');
+        }
+        if (original.some(other => other.roomId === roomId && other.id !== placementId &&
+          other.categoryName?.trim().toLocaleLowerCase('sv') === name.toLocaleLowerCase('sv'))) {
+          throw new Error('Produkten finns redan i den kategorin.');
+        }
+      } else if (occupied.has(roomId)) {
+        throw new Error('Produkten finns redan i rummet.');
+      }
+      occupied.add(roomId);
+      const category = room.categories.find(c =>
+        c.category_name.trim().toLocaleLowerCase('sv') === name.toLocaleLowerCase('sv')
+      );
+      if (pending.some(item => item.roomId === roomId &&
+        item.name.toLocaleLowerCase('sv') === name.toLocaleLowerCase('sv'))) {
+        throw new Error('Välj olika kategorier för placeringarna i samma rum.');
+      }
+      pending.push({ placementId, roomId, name, amount, categoryId: category?.id });
+    }
+  }
+
   // Ta bort hela produkten eller tjänsten.
   // Körs endast efter en extra bekräftelse.
   if (deleteItem) {
@@ -166,25 +248,53 @@ export async function savePlacements(
     return { deleted: true };
   }
 
-  if (updated.length === 0) {
+  if (updated.length === 0 && pending.length === 0) {
     throw new Error(
       'Bekräfta borttagning av hela posten först.'
     );
   }
 
   try {
-    // Uppdaterar endast produktplaceringar vars antal
-    // faktiskt har ändrats.
+    const categoryIds = new Map<string, string>();
+    if (pending.length) {
+      const inserts = [];
+      for (const row of pending) {
+        let categoryId = row.categoryId;
+        if (!categoryId) {
+          const { data, error } = await supabase
+            .from('categories')
+            .insert({ room_id: row.roomId, category_name: row.name })
+            .select('id')
+            .single();
+          if (error) throw error;
+          categoryId = data.id;
+        }
+        if (!categoryId) throw new Error('Kategorin saknar id.');
+        if (row.placementId) {
+          categoryIds.set(row.placementId, categoryId);
+        } else {
+          inserts.push({ product_id: itemId, category_id: categoryId, amount: row.amount });
+        }
+      }
+      if (inserts.length) {
+        const { error } = await supabase.from('product_placements').insert(inserts);
+        if (error) throw error;
+      }
+    }
+
+    // Spara antal och kategori tillsammans på den befintliga placeringen.
     if (kind === 'product') {
       for (const row of updated) {
         const old = originalById.get(row.id)!;
 
-        if (row.amount === old.amount) continue;
+        const categoryId = categoryIds.get(row.id);
+        if (row.amount === old.amount && !categoryId) continue;
 
         const { error } = await supabase
           .from('product_placements')
           .update({
             amount: row.amount,
+            ...(categoryId ? { category_id: categoryId } : {}),
           })
           .eq('id', row.id)
           .eq('product_id', itemId)
