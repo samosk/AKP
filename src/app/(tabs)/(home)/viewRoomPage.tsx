@@ -2,6 +2,7 @@ import { BudgetCard } from '@/components/cards/budget-card';
 import type { ProductStatus, ProductUnit } from '@/components/cards/product-card';
 import type { ServiceStatus } from '@/components/cards/service-card';
 import { CategoryDropdown, type CategoryDropdownData } from '@/components/dropdowns/category-dropdown';
+import { AddCategoryModal } from '@/components/modals/add-category-modal';
 import { Screen } from '@/components/screen';
 import { ThemedText } from '@/components/themed-text';
 import { useProjectBudget } from '@/hooks/use-budget';
@@ -9,7 +10,7 @@ import { useProject } from '@/lib/project-context';
 import { supabase } from '@/lib/supabase';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { ActivityIndicator } from 'react-native';
+import { ActivityIndicator, View } from 'react-native';
 
 type RoomServiceRow = {
   id: string;
@@ -40,7 +41,10 @@ function toProductStatus(status: string): ProductStatus {
 }
 
 function RoomCategories({ roomId }: { roomId: string }) {
-  const [categories, setCategories] = useState<CategoryDropdownData[] | null>(null);
+  const [room, setRoom] = useState<{
+    type: string;
+    categories: CategoryDropdownData[];
+  } | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useFocusEffect(
@@ -49,14 +53,18 @@ function RoomCategories({ roomId }: { roomId: string }) {
 
       async function loadCategories() {
         const { data, error } = await supabase
-          .from('categories')
+          .from('rooms')
           .select(`
-            id, category_name,
-            product_placements(id, amount, status, products(name, price, unit)),
-            service_placements(services(id, name, quote_price, final_price, start_date, end_date, status))
+            room_type,
+            categories(
+              id, category_name,
+              product_placements(id, amount, status, products(name, price, unit)),
+              service_placements(services(id, name, quote_price, final_price, start_date, end_date, status))
+            )
           `)
-          .eq('room_id', roomId)
-          .order('category_name');
+          .eq('id', roomId)
+          .order('category_name', { referencedTable: 'categories' })
+          .single();
 
         if (!active) return;
         if (error) {
@@ -64,8 +72,20 @@ function RoomCategories({ roomId }: { roomId: string }) {
           return;
         }
 
-        const rows = (data ?? []) as unknown as RoomCategoryRow[];
-        const roomCategories = rows.map(({ id, category_name, product_placements }) => ({
+        const rows = (data.categories ?? []) as unknown as RoomCategoryRow[];
+        const byName = new Map<string, Pick<RoomCategoryRow, 'id' | 'category_name' | 'product_placements'>>();
+        for (const row of rows) {
+          const name = row.category_name.trim();
+          const key = name.toLowerCase();
+          const existing = byName.get(key);
+          if (existing) {
+            existing.product_placements.push(...row.product_placements);
+          } else {
+            byName.set(key, { id: row.id, category_name: name, product_placements: [...row.product_placements] });
+          }
+        }
+
+        const roomCategories: CategoryDropdownData[] = [...byName.values()].map(({ id, category_name, product_placements }) => ({
           id,
           name: category_name,
           products: product_placements.flatMap(({ id, amount, status, products: product }) => {
@@ -91,9 +111,6 @@ function RoomCategories({ roomId }: { roomId: string }) {
           }
         }
 
-        const visibleCategories: CategoryDropdownData[] = roomCategories.filter(
-          (category) => category.products.length > 0,
-        );
         if (servicesById.size > 0) {
           const services = [...servicesById.values()]
             .sort((a, b) => a.name.localeCompare(b.name, 'sv'))
@@ -108,10 +125,13 @@ function RoomCategories({ roomId }: { roomId: string }) {
               status: service.status,
             }));
 
-          visibleCategories.push({ id: 'room-services', name: 'Tjänster', services });
+          roomCategories.push({ id: 'room-services', name: 'Tjänster', services });
         }
 
-        setCategories(visibleCategories);
+        setRoom({
+          type: data.room_type ?? '',
+          categories: roomCategories,
+        });
         setError(null);
       }
 
@@ -125,13 +145,37 @@ function RoomCategories({ roomId }: { roomId: string }) {
   if (error) {
     return <ThemedText themeColor="textSecondary">Kunde inte hämta kategorier: {error}</ThemedText>;
   }
-  if (!categories) return <ActivityIndicator />;
-  if (categories.length === 0) return null;
+  if (!room) return <ActivityIndicator />;
 
   return (
     <>
-      <ThemedText type="heading">Kategorier</ThemedText>
-      {categories.map((category) => <CategoryDropdown key={category.id} category={category} />)}
+      <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+        <ThemedText type="heading">Kategorier</ThemedText>
+        <View style={{ marginLeft: 'auto', maxWidth: '100%' }}>
+          <AddCategoryModal
+            roomId={roomId}
+            roomType={room.type}
+            existingCategories={room.categories.filter((c) => c.products).map((c) => c.name)}
+            onSave={({ id, name }) => {
+              setRoom((current) => {
+                const key = name.trim().toLowerCase();
+                if (!current || current.categories.some((category) =>
+                  category.id === id || (category.products && category.name.trim().toLowerCase() === key)
+                )) return current;
+
+                const categories: CategoryDropdownData[] = [...current.categories, { id, name: name.trim(), products: [] }];
+                categories.sort((a, b) => {
+                  if (a.services) return 1;
+                  if (b.services) return -1;
+                  return a.name.localeCompare(b.name, 'sv');
+                });
+                return { ...current, categories };
+              });
+            }}
+          />
+        </View>
+      </View>
+      {room.categories.map((category) => <CategoryDropdown key={category.id} category={category} />)}
     </>
   );
 }

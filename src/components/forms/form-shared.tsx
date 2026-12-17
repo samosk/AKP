@@ -104,12 +104,23 @@ export function usePlacement() {
     return null;
   }
 
-  /** The category id to use; creates the category first if "+ Ny" was chosen. */
+  /** Reuse a matching category in this room before creating a new one. */
   async function resolveCategory(): Promise<string> {
     if (categoryId !== 'new') return categoryId as string;
+    const name = newCategory.trim();
+    const key = name.toLowerCase();
+    const { data: rows, error: lookupError } = await supabase
+      .from('categories')
+      .select('id, category_name')
+      .eq('room_id', roomId);
+    if (lookupError) throw lookupError;
+
+    const existing = rows.find((row) => row.category_name.trim().toLowerCase() === key);
+    if (existing) return existing.id;
+
     const { data, error } = await supabase
       .from('categories')
-      .insert({ room_id: roomId, category_name: newCategory.trim() })
+      .insert({ room_id: roomId, category_name: name })
       .select('id')
       .single();
     if (error) throw error;

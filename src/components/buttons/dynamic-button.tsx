@@ -51,6 +51,6 @@ const styles = StyleSheet.create({
   cardRadius: { borderRadius: 8 },
   compactButton: { minHeight: 32, paddingVertical: Spacing.one },
   disabled: { opacity: 0.5 },
-  label: { color: Colors.light.white, fontSize: 14, fontWeight: '600' },
+  label: { color: Colors.light.white, fontSize: 14, fontWeight: '700' },
   compactLabel: { fontSize: 12 },
 });

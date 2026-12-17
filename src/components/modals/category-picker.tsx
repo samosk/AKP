@@ -1,18 +1,28 @@
+import { CloseButton } from '@/components/buttons/close-button';
+import { DynamicButton } from '@/components/buttons/dynamic-button';
+import { ThemedText } from '@/components/themed-text';
+import { BACKDROP_COLOR } from '@/components/ui/bottom-sheet';
 import { Colors, Spacing } from '@/constants/theme';
-import { useEffect, useState } from 'react';
+import { Ionicons } from '@expo/vector-icons';
+import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import {
-    KeyboardAvoidingView,
-    Modal,
-    Platform,
-    Pressable,
-    ScrollView,
-    StyleSheet,
-    Text,
-    TextInput,
-    View,
+  Animated,
+  Easing,
+  Keyboard,
+  KeyboardAvoidingView,
+  Modal,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  TextInput,
+  useWindowDimensions,
+  View,
 } from 'react-native';
+import { useReducedMotion } from 'react-native-reanimated';
 
 const colors = Colors.light;
+const indicatorSpace = 12;
 
 export type CategoryPickerProps = {
   visible: boolean;
@@ -45,6 +55,10 @@ export function CategoryPicker({
 }: CategoryPickerProps) {
   const [search, setSearch] = useState('');
   const [selected, setSelected] = useState('');
+  const { height } = useWindowDimensions();
+  const list = useRef<ComponentRef<typeof ScrollView>>(null);
+  const progress = useRef(new Animated.Value(0)).current;
+  const reduceMotion = useReducedMotion();
 
   useEffect(() => {
     if (visible) {
@@ -53,276 +67,192 @@ export function CategoryPicker({
     }
   }, [visible, selectedCategory]);
 
-  const uniqueCategories = categories.filter(
-    (name, index) =>
-      categories.findIndex(
-        category => normalize(category) === normalize(name)
-      ) === index
-  );
+  useEffect(() => {
+    if (!visible || reduceMotion) {
+      progress.setValue(visible ? 1 : 0);
+      return;
+    }
+    const animation = Animated.timing(progress, {
+      toValue: 1,
+      duration: 180,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: true,
+    });
+    animation.start();
+    return () => animation.stop();
+  }, [visible, progress, reduceMotion]);
 
-  const availableCategories = uniqueCategories.filter(
-    category =>
-      !excludedCategories.some(
-        name => normalize(name) === normalize(category)
-      ) &&
-      normalize(category).includes(normalize(search))
-  );
+  const query = normalize(search);
+  const excluded = new Set(excludedCategories.map(normalize));
+  const existing = excluded.has(query);
+  const names = new Map<string, string>();
+  for (const name of categories) {
+    const key = normalize(name);
+    if (key && !names.has(key) && !excluded.has(key)) names.set(key, name.trim());
+  }
+  const options = [...names.values()].filter(name => normalize(name).includes(query));
+  const canCreate = query.length > 0 && !existing && !names.has(query);
+  if (canCreate) options.unshift(search.trim());
 
-  const canCreate =
-    search.trim().length > 0 &&
-    ![...categories, ...excludedCategories].some(
-      category => normalize(category) === normalize(search)
-    );
+  const selectedKey = normalize(selected);
+  const canConfirm = !!selectedKey && !excluded.has(selectedKey) && !saving;
 
-  const canConfirm =
-    selected.trim().length > 0 &&
-    !excludedCategories.some(
-      name => normalize(name) === normalize(selected)
-    ) &&
-    !saving;
+  function changeSearch(value: string) {
+    setSearch(value);
+    setSelected('');
+    list.current?.scrollTo({ y: 0, animated: false });
+  }
+
+  function close() {
+    if (!saving) onClose();
+  }
 
   return (
-    <Modal
-      visible={visible}
-      transparent
-      animationType="fade"
-      presentationStyle="overFullScreen"
-      onRequestClose={() => {
-        if (!saving) onClose();
-      }}
-    >
-      <KeyboardAvoidingView
-        style={styles.overlay}
-        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-      >
-        <View style={styles.modal}>
-          <Text style={styles.title}>{title}</Text>
-
-          <Text style={styles.subtitle}>
-            Välj en kategori eller skapa en egen.
-          </Text>
-
-          <TextInput
-            style={styles.input}
-            value={search}
-            onChangeText={value => {
-              setSearch(value);
-              setSelected('');
-            }}
-            placeholder="Sök eller ange kategorinamn..."
-            placeholderTextColor={colors.textSecondary}
-            accessibilityLabel="Sök kategori"
-            editable={!saving}
-          />
-
-          <ScrollView
-            style={styles.categoryList}
-            keyboardShouldPersistTaps="handled"
+    <Modal visible={visible} transparent presentationStyle="overFullScreen" onRequestClose={close}>
+      <Animated.View style={[styles.overlay, { opacity: progress }]}>
+        <KeyboardAvoidingView style={styles.center} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+          <Animated.View
+            style={[
+              styles.modal,
+              { transform: [{ scale: progress.interpolate({ inputRange: [0, 1], outputRange: [0.97, 1] }) }] },
+            ]}
           >
-            {availableCategories.map(category => (
-              <Pressable
-                key={category}
-                disabled={saving}
-                accessibilityRole="button"
-                accessibilityState={{
-                  selected: normalize(selected) === normalize(category),
-                }}
-                onPress={() => setSelected(category)}
-                style={[
-                  styles.category,
-                  normalize(selected) === normalize(category) &&
-                    styles.selected,
-                ]}
-              >
-                <Text style={styles.categoryText}>
-                  {category}
-                </Text>
+            <View style={styles.header}>
+              <View style={styles.close}>
+                <CloseButton onPress={close} />
+              </View>
+              <ThemedText type="heading" accessibilityRole="header" style={styles.title}>
+                {title}
+              </ThemedText>
+            </View>
 
-                {normalize(selected) === normalize(category) && (
-                  <Text style={styles.check}>✓</Text>
-                )}
-              </Pressable>
-            ))}
+            <View style={styles.search}>
+              <Ionicons name="search" size={20} color={colors.textSecondary} accessible={false} />
+              <TextInput
+                style={styles.input}
+                value={search}
+                onChangeText={changeSearch}
+                placeholder="Sök eller skapa kategori"
+                placeholderTextColor={colors.textSecondary}
+                accessibilityLabel="Sök eller skapa kategori"
+                editable={!saving}
+                returnKeyType="done"
+              />
+              {search.length > 0 && (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Rensa sökning"
+                  disabled={saving}
+                  hitSlop={10}
+                  onPress={() => changeSearch('')}
+                >
+                  <Ionicons name="close-circle" size={22} color={colors.textSecondary} />
+                </Pressable>
+              )}
+            </View>
 
-            {canCreate && (
-              <Pressable
-                disabled={saving}
-                accessibilityRole="button"
-                onPress={() => setSelected(search.trim())}
-                style={[
-                  styles.category,
-                  selected === search.trim() && styles.selected,
-                ]}
-              >
-                <Text style={styles.createText}>
-                  + Skapa "{search.trim()}"
-                </Text>
-
-                {selected === search.trim() && (
-                  <Text style={styles.check}>✓</Text>
-                )}
-              </Pressable>
-            )}
-
-            {availableCategories.length === 0 && !canCreate && (
-              <Text style={styles.subtitle}>
-                Inga tillgängliga kategorier
-              </Text>
-            )}
-          </ScrollView>
-
-          {!!errorMessage && (
-            <Text style={styles.error}>
-              {errorMessage}
-            </Text>
-          )}
-
-          <View style={styles.actions}>
-            <Pressable
-              style={styles.cancelButton}
-              onPress={onClose}
-              disabled={saving}
-              accessibilityRole="button"
+            <ScrollView
+              ref={list}
+              style={[styles.categoryList, { height: Math.min(height * 0.4, 380) }]}
+              contentContainerStyle={styles.listContent}
+              keyboardShouldPersistTaps="handled"
+              keyboardDismissMode="on-drag"
             >
-              <Text style={styles.cancelText}>
-                Avbryt
-              </Text>
-            </Pressable>
+              {existing && (
+                <ThemedText type="caption" accessibilityLiveRegion="polite">
+                  Kategorin finns redan i rummet.
+                </ThemedText>
+              )}
+              {options.map((name, index) => {
+                const isNew = canCreate && index === 0;
+                const isSelected = selectedKey === normalize(name);
+                return (
+                  <Pressable
+                    key={normalize(name)}
+                    disabled={saving}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: isSelected, disabled: saving }}
+                    onPress={() => {
+                      setSelected(name);
+                      Keyboard.dismiss();
+                    }}
+                    style={({ pressed }) => [
+                      styles.category,
+                      isSelected && styles.selected,
+                      pressed && styles.pressed,
+                      pressed && !reduceMotion && styles.compressed,
+                    ]}
+                  >
+                    {isNew && <Ionicons name="add" size={22} color={colors.blue} accessible={false} />}
+                    <ThemedText type="subheading" style={styles.categoryText}>
+                      {isNew ? `Skapa ”${name}”` : name}
+                    </ThemedText>
+                    {isSelected && <Ionicons name="checkmark-circle" size={24} color={colors.blue} accessible={false} />}
+                  </Pressable>
+                );
+              })}
+              {!existing && options.length === 0 && (
+                <ThemedText type="caption">Inga fler förslag. Skriv ett namn för att skapa en kategori.</ThemedText>
+              )}
+            </ScrollView>
 
-            <Pressable
-              style={[
-                styles.saveButton,
-                !canConfirm && styles.disabled,
-              ]}
+            {!!errorMessage && <ThemedText accessibilityRole="alert" style={styles.error}>{errorMessage}</ThemedText>}
+            <DynamicButton
+              label={saving ? 'Sparar...' : confirmLabel}
               disabled={!canConfirm}
               onPress={() => onSelect(selected.trim())}
-              accessibilityRole="button"
-            >
-              <Text style={styles.saveText}>
-                {saving ? 'Sparar...' : confirmLabel}
-              </Text>
-            </Pressable>
-          </View>
-        </View>
-      </KeyboardAvoidingView>
+            />
+          </Animated.View>
+        </KeyboardAvoidingView>
+      </Animated.View>
     </Modal>
   );
 }
 
 const styles = StyleSheet.create({
-  overlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.4)',
-    justifyContent: 'center',
-    padding: Spacing.four,
-  },
-
+  overlay: { flex: 1, backgroundColor: BACKDROP_COLOR, padding: Spacing.three },
+  center: { flex: 1, justifyContent: 'center', alignItems: 'center' },
   modal: {
-    backgroundColor: colors.cardBackground,
-    borderRadius: 16,
+    width: '100%',
+    maxWidth: 460,
+    maxHeight: '100%',
+    backgroundColor: colors.background,
+    borderRadius: 20,
     padding: Spacing.three,
     gap: Spacing.three,
-    maxHeight: '80%',
   },
-
-  title: {
-    fontSize: 22,
-    fontWeight: '700',
-    color: colors.titleText,
+  header: { minHeight: 48, justifyContent: 'center', paddingHorizontal: 52 },
+  close: { position: 'absolute', left: 0, top: -Spacing.two },
+  title: { textAlign: 'center' },
+  search: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.two,
+    paddingHorizontal: Spacing.three,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: colors.backgroundSelected,
+    backgroundColor: colors.cardBackground,
   },
-
-  subtitle: {
-    fontSize: 14,
-    color: colors.textSecondary,
-  },
-
-  input: {
-    backgroundColor: colors.backgroundElement,
-    borderRadius: 8,
-    padding: Spacing.three,
-    fontSize: 16,
-    color: colors.text,
-  },
-
-  categoryList: {
-    flexGrow: 0,
-    flexShrink: 1,
-    maxHeight: 240,
-  },
-
+  input: { flex: 1, minHeight: 44, paddingVertical: Spacing.two, color: colors.text, fontSize: 16 },
+  // Låt indikatorn ligga i marginalen så korten linjerar med sökfältet och knappen.
+  categoryList: { flexGrow: 0, flexShrink: 1, marginRight: -indicatorSpace },
+  listContent: { paddingRight: indicatorSpace, gap: Spacing.two },
   category: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    backgroundColor: colors.backgroundElement,
-    borderRadius: 8,
-    padding: Spacing.three,
-    marginBottom: Spacing.two,
-    borderWidth: 1,
-    borderColor: 'transparent',
-  },
-
-  selected: {
-    backgroundColor: colors.backgroundSelected,
-    borderColor: colors.blue,
-  },
-
-  categoryText: {
-    flex: 1,
-    fontSize: 14,
-    color: colors.titleText,
-  },
-
-  check: {
-    fontSize: 18,
-    color: colors.blue,
-  },
-
-  createText: {
-    flex: 1,
-    fontSize: 14,
-    fontWeight: '600',
-    color: colors.blue,
-  },
-
-  actions: {
-    flexDirection: 'row',
+    minHeight: 52,
     gap: Spacing.two,
-  },
-
-  cancelButton: {
-    flex: 1,
-    padding: Spacing.three,
-    borderRadius: 8,
+    paddingHorizontal: Spacing.three,
+    paddingVertical: Spacing.two,
+    borderRadius: 10,
+    backgroundColor: colors.cardBackground,
     borderWidth: 1,
-    borderColor: colors.blue,
-    alignItems: 'center',
+    borderColor: colors.backgroundSelected,
   },
-
-  saveButton: {
-    flex: 1,
-    padding: Spacing.three,
-    borderRadius: 8,
-    backgroundColor: colors.blue,
-    alignItems: 'center',
-  },
-
-  cancelText: {
-    color: colors.blue,
-    fontWeight: '600',
-  },
-
-  saveText: {
-    color: colors.white,
-    fontWeight: '600',
-  },
-
-  disabled: {
-    opacity: 0.5,
-  },
-
-  error: {
-    fontSize: 14,
-    color: '#FF3B30',
-  },
+  categoryText: { flex: 1, color: colors.titleText },
+  selected: { backgroundColor: '#E8F7FE', borderColor: colors.blue },
+  pressed: { opacity: 0.75 },
+  compressed: { transform: [{ scale: 0.98 }] },
+  error: { color: '#B42318' },
 });
