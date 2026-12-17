@@ -1,4 +1,3 @@
-import { BackButton } from '@/components/buttons/back-button';
 import { BudgetOverview } from '@/components/budget-overview';
 import { Screen } from '@/components/screen';
 import { ThemedText } from '@/components/themed-text';
@@ -6,7 +5,7 @@ import { useProjectBudget } from '@/hooks/use-budget';
 import { type BudgetPart } from '@/lib/budget';
 import { useProject } from '@/lib/project-context';
 import { useRouter } from 'expo-router';
-import { ActivityIndicator, View } from 'react-native';
+import { ActivityIndicator } from 'react-native';
 
 const UNPLACED = 'unplaced';
 
@@ -17,8 +16,7 @@ export default function ProjectBudgetScreen() {
 
   if (loading && !data) {
     return (
-      <Screen>
-        <BackButton />
+      <Screen back>
         <ActivityIndicator />
       </Screen>
     );
@@ -26,8 +24,7 @@ export default function ProjectBudgetScreen() {
 
   if (error || !data) {
     return (
-      <Screen>
-        <BackButton />
+      <Screen back>
         <ThemedText themeColor="textSecondary">
           {error ? `Kunde inte hämta budgeten: ${error}` : 'Inget projekt är valt.'}
         </ThemedText>
@@ -50,15 +47,7 @@ export default function ProjectBudgetScreen() {
   }
 
   return (
-    <Screen scroll>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-        <View>
-          <BackButton />
-        </View>
-        <ThemedText type="title" accessibilityRole="header" style={{ flex: 1 }}>
-          Projektbudget
-        </ThemedText>
-      </View>
+    <Screen scroll back headerTitle="Projektbudget">
       <BudgetOverview
         scope="project"
         budget={data.budget}

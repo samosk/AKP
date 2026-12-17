@@ -1,4 +1,3 @@
-import { BackButton } from '@/components/buttons/back-button';
 import { ServiceStatus, type ServiceStatusValue } from '@/components/dropdowns/service-status';
 import { DescriptionCard } from '@/components/item-detail/description-card';
 import { RemoveButton } from '@/components/item-detail/remove-button';
@@ -47,7 +46,7 @@ export default function ViewServiceScreen() {
 
   if (loading && !service) {
     return (
-      <Screen>
+      <Screen back>
         <ActivityIndicator />
       </Screen>
     );
@@ -55,7 +54,7 @@ export default function ViewServiceScreen() {
 
   if (error || !service || !projectId) {
     return (
-      <Screen>
+      <Screen back>
         <ThemedText themeColor="textSecondary">
           {error ? `Kunde inte hämta tjänsten: ${error}` : 'Tjänsten hittades inte.'}
         </ThemedText>
@@ -97,9 +96,7 @@ export default function ViewServiceScreen() {
   }
 
   return (
-    <Screen scroll>
-      <BackButton />
-
+    <Screen scroll back>
       <ThemedText type="heading">{service.name}</ThemedText>
 
       <Card style={styles.summary}>

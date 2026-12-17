@@ -1,4 +1,3 @@
-import { BackButton } from '@/components/buttons/back-button';
 import { ProductStatus, type ProductStatusValue } from '@/components/dropdowns/product-status';
 import { DescriptionCard } from '@/components/item-detail/description-card';
 import { RemoveButton } from '@/components/item-detail/remove-button';
@@ -47,7 +46,7 @@ export default function ViewProductScreen() {
 
   if (loading && !product) {
     return (
-      <Screen>
+      <Screen back>
         <ActivityIndicator />
       </Screen>
     );
@@ -55,7 +54,7 @@ export default function ViewProductScreen() {
 
   if (error || !product || !projectId) {
     return (
-      <Screen>
+      <Screen back>
         <ThemedText themeColor="textSecondary">
           {error ? `Kunde inte hämta produkten: ${error}` : 'Produkten hittades inte.'}
         </ThemedText>
@@ -99,9 +98,7 @@ export default function ViewProductScreen() {
   }
 
   return (
-    <Screen scroll>
-      <BackButton />
-
+    <Screen scroll back>
       {imageUrl && <Image source={{ uri: imageUrl }} style={styles.image} resizeMode="contain" />}
 
       <ThemedText type="heading">{product.name}</ThemedText>

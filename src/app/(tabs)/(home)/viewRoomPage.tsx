@@ -1,4 +1,3 @@
-import { BackButton } from '@/components/buttons/back-button';
 import { BudgetCard } from '@/components/cards/budget-card';
 import type { ProductStatus, ProductUnit } from '@/components/cards/product-card';
 import type { ServiceStatus } from '@/components/cards/service-card';
@@ -190,8 +189,7 @@ export default function ViewRoomScreen() {
 
   if (loading && !data) {
     return (
-      <Screen>
-        <BackButton />
+      <Screen back>
         <ActivityIndicator />
       </Screen>
     );
@@ -201,8 +199,7 @@ export default function ViewRoomScreen() {
 
   if (error || !room) {
     return (
-      <Screen>
-        <BackButton />
+      <Screen back>
         <ThemedText themeColor="textSecondary">
           {error ? `Kunde inte hämta rummet: ${error}` : 'Rummet hittades inte.'}
         </ThemedText>
@@ -211,15 +208,7 @@ export default function ViewRoomScreen() {
   }
 
   return (
-    <Screen scroll>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-        <View>
-          <BackButton label={null} />
-        </View>
-        <ThemedText type="title" accessibilityRole="header" style={{ flex: 1 }}>
-          {room.name}
-        </ThemedText>
-      </View>
+    <Screen scroll back headerTitle={room.name}>
 
       <BudgetCard
         scope="room"
