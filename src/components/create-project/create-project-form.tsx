@@ -8,7 +8,7 @@ import { Colors, Spacing } from '@/constants/theme';
 
 import { DetailsStep } from './details-step';
 import { FloorsStep } from './floors-step';
-import { useLocalProjects, type LocalProjectFloor } from './local-projects';
+import type { LocalProjectFloor, NewLocalProject } from './local-projects';
 import { SummaryStep } from './summary-step';
 import { TypeStep, type ProjectType } from './type-step';
 
@@ -22,7 +22,10 @@ const stepTitles = {
 type Step = keyof typeof stepTitles;
 
 type CreateProjectFormProps = {
+  /** Saves the project (e.g. to Supabase). If it throws, the message is shown and the user can retry. */
+  onSave: (project: NewLocalProject) => Promise<void>;
   onCancel: () => void;
+  /** Called after onSave succeeded. */
   onConfirm: () => void;
 };
 
@@ -42,14 +45,15 @@ function createFloors(totalFloors: number, basementCount: number): LocalProjectF
   }));
 }
 
-export function CreateProjectForm({ onCancel, onConfirm }: CreateProjectFormProps) {
-  const { addProject } = useLocalProjects();
+export function CreateProjectForm({ onSave, onCancel, onConfirm }: CreateProjectFormProps) {
   const [step, setStep] = useState<Step>('details');
   const [name, setName] = useState('');
   const [budget, setBudget] = useState('');
   const [selectedType, setSelectedType] = useState<ProjectType | null>(null);
   const [customType, setCustomType] = useState('');
   const [floorSelection, setFloorSelection] = useState({ total: 1, basements: 0 });
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
   const confirmed = useRef(false);
 
   const isPlot = selectedType === 'Tomt';
@@ -90,19 +94,29 @@ export function CreateProjectForm({ onCancel, onConfirm }: CreateProjectFormProp
 
   function goBack() {
     Keyboard.dismiss();
+    setSaveError(null);
     setStep(steps[stepIndex - 1]);
   }
 
-  function goForward() {
-    if (forwardDisabled) return;
+  async function goForward() {
+    if (forwardDisabled || saving) return;
 
     Keyboard.dismiss();
     if (isSummary) {
       if (!projectType || confirmed.current) return;
 
       confirmed.current = true;
-      addProject({ name: projectName, type: projectType, budget: amount, floors });
-      onConfirm();
+      setSaving(true);
+      setSaveError(null);
+      try {
+        await onSave({ name: projectName, type: projectType, budget: amount, floors });
+        onConfirm();
+      } catch (e) {
+        confirmed.current = false; // allow another try
+        setSaveError((e as { message?: string }).message ?? 'Kunde inte spara projektet. Försök igen.');
+      } finally {
+        setSaving(false);
+      }
       return;
     }
 
@@ -171,11 +185,16 @@ export function CreateProjectForm({ onCancel, onConfirm }: CreateProjectFormProp
         )}
 
         <View style={styles.footer}>
+          {saveError && (
+            <ThemedText accessibilityRole="alert" style={styles.saveError}>
+              {saveError}
+            </ThemedText>
+          )}
           <View style={[styles.actions, isFirstStep && styles.singleAction]}>
-            {!isFirstStep && <PreviousStepButton onPress={goBack} />}
+            {!isFirstStep && <PreviousStepButton onPress={goBack} disabled={saving} />}
             <NextStepButton
-              label={isSummary ? 'Bekräfta' : 'Nästa'}
-              disabled={forwardDisabled}
+              label={isSummary ? (saving ? 'Sparar...' : 'Bekräfta') : 'Nästa'}
+              disabled={forwardDisabled || saving}
               onPress={goForward}
             />
           </View>
@@ -222,6 +241,7 @@ const styles = StyleSheet.create({
   summary: { justifyContent: 'center' },
   summaryPanel: { width: '100%', maxWidth: 344 },
   footer: { gap: Spacing.five, paddingTop: Spacing.two, paddingBottom: Spacing.three },
+  saveError: { color: '#b42318', textAlign: 'center' },
   actions: { flexDirection: 'row', justifyContent: 'space-between', gap: Spacing.two, paddingHorizontal: Spacing.two },
   singleAction: { justifyContent: 'flex-end' },
   progress: { flexDirection: 'row', justifyContent: 'center', gap: Spacing.four },

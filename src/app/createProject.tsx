@@ -1,18 +1,21 @@
-import { Redirect, router } from 'expo-router';
+import { router } from 'expo-router';
 
 import { CreateProjectForm } from '@/components/create-project/create-project-form';
-import { LocalProjectsProvider } from '@/components/create-project/local-projects';
+import type { NewLocalProject } from '@/components/create-project/local-projects';
+import { createProject } from '@/lib/create-project';
+import { useProject } from '@/lib/project-context';
 
 export default function CreateProjectScreen() {
-  if (!__DEV__) return <Redirect href="/" />;
+  const { setProjectId } = useProject();
 
-  function returnToProjectList() {
+  async function save(project: NewLocalProject) {
+    const id = await createProject(project);
+    setProjectId(id); // the new project becomes the active one
+  }
+
+  function leave() {
     router.dismissTo('/projectList');
   }
 
-  return (
-    <LocalProjectsProvider>
-      <CreateProjectForm onCancel={returnToProjectList} onConfirm={returnToProjectList} />
-    </LocalProjectsProvider>
-  );
+  return <CreateProjectForm onSave={save} onCancel={leave} onConfirm={leave} />;
 }

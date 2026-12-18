@@ -1,10 +1,11 @@
 import { NextStepButton, PreviousStepButton } from '@/components/buttons/step-buttons';
 import { Screen } from '@/components/screen';
+import { ThemedText } from '@/components/themed-text';
 import { Colors, Spacing } from '@/constants/theme';
 import { completeOnboarding } from '@/lib/onboarding';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
-import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Image, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 // Temporary image for all slides. Replace per slide with a screenshot of the app later
 // (for a local file use: require('../../assets/images/onboarding/<name>.png')).
@@ -117,7 +118,7 @@ export default function OnboardingScreen() {
           disabled={busy}
           style={[styles.skipButton, busy && styles.skipButtonDisabled]}
         >
-          <Text style={styles.skipText}>{isLast ? 'Hoppa över' : 'Hoppa över guiden'}</Text>
+          <ThemedText type="smallBold">{isLast ? 'Hoppa över' : 'Hoppa över guiden'}</ThemedText>
         </Pressable>
       </View>
 
@@ -128,10 +129,14 @@ export default function OnboardingScreen() {
       >
         <Image source={slide.image} style={styles.image} resizeMode="cover" />
 
-        <Text style={styles.title}>{slide.title}</Text>
-        <Text style={styles.description}>{slide.description}</Text>
+        <ThemedText type="heading" accessibilityRole="header" style={styles.title}>
+          {slide.title}
+        </ThemedText>
+        <ThemedText themeColor="textSecondary" style={styles.description}>
+          {slide.description}
+        </ThemedText>
 
-        {message !== '' && <Text style={styles.error}>{message}</Text>}
+        {message !== '' && <ThemedText style={styles.error}>{message}</ThemedText>}
       </ScrollView>
 
       <View style={styles.footer}>
@@ -179,18 +184,13 @@ export default function OnboardingScreen() {
 }
 
 const styles = StyleSheet.create({
-  flex: { flex: 1 },
+  flex: { flex: 1, alignSelf: 'stretch' },
   content: { flexGrow: 1, justifyContent: 'center', gap: Spacing.two, paddingVertical: Spacing.four },
 
   image: { width: '100%', height: 260, borderRadius: 16 },
 
-  title: { fontSize: 30, fontWeight: '700', textAlign: 'center', color: Colors.light.text },
-  description: {
-    fontSize: 16,
-    lineHeight: 24,
-    textAlign: 'center',
-    color: Colors.light.textSecondary,
-  },
+  title: { textAlign: 'center' },
+  description: { textAlign: 'center' },
   error: { color: '#c0392b', textAlign: 'center', marginTop: Spacing.two },
 
   footer: { gap: Spacing.three, paddingBottom: Spacing.four },
@@ -212,5 +212,4 @@ const styles = StyleSheet.create({
     boxShadow: '0px 3px 6px rgba(0, 0, 0, 0.14)',
   },
   skipButtonDisabled: { opacity: 0.5 },
-  skipText: { fontSize: 16, fontWeight: '600', color: Colors.light.text },
 });
