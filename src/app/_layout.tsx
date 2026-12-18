@@ -47,6 +47,7 @@ export default function RootLayout() {
           <Stack.Screen name="addFlow" options={{ presentation: 'modal', headerShown: false }} />
           <Stack.Screen name="addRoom" options={{ presentation: 'modal', headerShown: false }} />
 					<Stack.Screen name="profile" options={{ presentation: 'modal', headerShown: false }} />
+					<Stack.Screen name="members" options={{ presentation: 'modal', headerShown: false }} />
         </Stack.Protected>
 
         {/* Reachable from onboarding as well as from inside the app */}
