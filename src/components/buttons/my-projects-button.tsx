@@ -1,20 +1,35 @@
 import { Colors, Spacing, Typography } from '@/constants/theme';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
-import { Link } from 'expo-router';
+import { useRouter } from 'expo-router';
 import { StyleSheet, Text, TouchableOpacity } from 'react-native';
 
 export function MyProjectsButton() {
+  const router = useRouter();
+
+  function handlePress() {
+    if (router.canGoBack()) {
+      router.back();
+    } else {
+      router.replace('/projectList');
+    }
+  }
+
   return (
-    <Link href="/projectList" asChild>
-      <TouchableOpacity
-        accessibilityLabel="Mina projekt"
-        activeOpacity={0.7}
-        style={styles.button}
-      >
-        <MaterialCommunityIcons name="arrow-left" size={24} color={Colors.light.text} accessible={false} />
-        <Text style={styles.label}>Mina projekt</Text>
-      </TouchableOpacity>
-    </Link>
+    <TouchableOpacity
+      accessibilityRole="button"
+      accessibilityLabel="Mina projekt"
+      activeOpacity={0.7}
+      onPress={handlePress}
+      style={styles.button}
+    >
+      <MaterialCommunityIcons
+        name="arrow-left"
+        size={24}
+        color={Colors.light.text}
+        accessible={false}
+      />
+      <Text style={styles.label}>Mina projekt</Text>
+    </TouchableOpacity>
   );
 }
 
@@ -32,5 +47,9 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.light.cardBackground,
     boxShadow: '0px 1px 4px rgba(0, 0, 0, 0.12)',
   },
-  label: { ...Typography.subheading, flexShrink: 1, color: Colors.light.text },
+  label: {
+    ...Typography.subheading,
+    flexShrink: 1,
+    color: Colors.light.text,
+  },
 });
