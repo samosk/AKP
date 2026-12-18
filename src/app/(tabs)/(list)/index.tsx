@@ -9,15 +9,15 @@ import { SearchField } from '@/components/ui/search-field';
 import { Colors, Spacing } from '@/constants/theme';
 import { useProject } from '@/lib/project-context';
 import {
-	applyFilters,
-	buildOptions,
-	buildSections,
-	countActiveFilters,
-	emptyFilters,
-	fetchSearchItems,
-	type Filters,
-	type ListItem,
-	type SortKey,
+  applyFilters,
+  buildOptions,
+  buildSections,
+  countActiveFilters,
+  emptyFilters,
+  fetchSearchItems,
+  type Filters,
+  type ListItem,
+  type SortKey,
 } from '@/lib/search';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
@@ -67,66 +67,89 @@ export default function ListScreen() {
 
   return (
     <Screen>
-      <SectionList
-        style={styles.list}
-        contentContainerStyle={styles.content}
-        sections={sections}
-        keyExtractor={(item) => `${item.type}-${item.id}`}
-        renderItem={({ item }) =>
-					item.type === 'product' ? (
-						<ProductCard
-							{...item.card}
-							onPress={() => router.push({ pathname: `/products/[id]`, params: { id: item.id } })}
-						/>
-					) : (
-						<ServiceCard
-							{...item.card}
-							onPress={() => router.push({ pathname: `/services/[id]`, params: { id: item.id } })}
-						/>
-					)
-				}
-        renderSectionHeader={({ section }) =>
-          section.title ? (
-            <ThemedText type="subheading" style={styles.sectionTitle}>
-              {section.title}
-            </ThemedText>
-          ) : null
-        }
-        ItemSeparatorComponent={() => <View style={styles.separator} />}
-        stickySectionHeadersEnabled={false}
-        keyboardShouldPersistTaps="handled"
-        refreshing={refreshing}
-        onRefresh={onRefresh}
-        ListHeaderComponent={
-          <View style={styles.header}>
-            <SearchField
-              value={search}
-              onChangeText={setSearch}
-              placeholder="Sök efter produkt eller tjänst"
+      <View style={styles.container}>
+        {/* Sticky search and filter header */}
+        <View style={styles.header}>
+          <SearchField
+            value={search}
+            onChangeText={setSearch}
+            placeholder="Sök efter produkt eller tjänst"
+          />
+
+          <View style={styles.buttons}>
+            <Chip
+              label={activeFilters > 0 ? `Filtrera (${activeFilters})` : 'Filtrera'}
+              icon="options-outline"
+              active={activeFilters > 0}
+              onPress={() => setSheet('filter')}
             />
-            <View style={styles.buttons}>
-              <Chip
-                label={activeFilters > 0 ? `Filtrera (${activeFilters})` : 'Filtrera'}
-                icon="options-outline"
-                active={activeFilters > 0}
-                onPress={() => setSheet('filter')}
-              />
-              <Chip label="Sortera" icon="swap-vertical" onPress={() => setSheet('sort')} />
-            </View>
+            <Chip
+              label="Sortera"
+              icon="swap-vertical"
+              onPress={() => setSheet('sort')}
+            />
           </View>
-        }
-        ListEmptyComponent={
-          loading ? (
-            <ActivityIndicator style={styles.status} />
-          ) : error ? (
-            <ThemedText style={[styles.status, styles.error]}>Kunde inte hämta data: {error}</ThemedText>
-          ) : (
-            <ThemedText themeColor="textSecondary" style={styles.status}>
-              {items.length > 0 ? 'Inga träffar. Prova att ändra sökningen eller rensa filtren.' : 'Inget att visa ännu.'}
-            </ThemedText>
-          )
-        }
-      />
+        </View>
+
+        {/* Scrollable results */}
+        <SectionList
+          style={styles.list}
+          showsVerticalScrollIndicator={false}
+          contentContainerStyle={styles.content}
+          sections={sections}
+          keyExtractor={(item) => `${item.type}-${item.id}`}
+          renderItem={({ item }) =>
+            item.type === 'product' ? (
+              <ProductCard
+                {...item.card}
+                onPress={() =>
+                  router.push({
+                    pathname: `/products/[id]`,
+                    params: { id: item.id },
+                  })
+                }
+              />
+            ) : (
+              <ServiceCard
+                {...item.card}
+                onPress={() =>
+                  router.push({
+                    pathname: `/services/[id]`,
+                    params: { id: item.id },
+                  })
+                }
+              />
+            )
+          }
+          renderSectionHeader={({ section }) =>
+            section.title ? (
+              <ThemedText type="subheading" style={styles.sectionTitle}>
+                {section.title}
+              </ThemedText>
+            ) : null
+          }
+          ItemSeparatorComponent={() => <View style={styles.separator} />}
+          stickySectionHeadersEnabled={false}
+          keyboardShouldPersistTaps="handled"
+          refreshing={refreshing}
+          onRefresh={onRefresh}
+          ListEmptyComponent={
+            loading ? (
+              <ActivityIndicator style={styles.status} />
+            ) : error ? (
+              <ThemedText style={[styles.status, styles.error]}>
+                Kunde inte hämta data: {error}
+              </ThemedText>
+            ) : (
+              <ThemedText themeColor="textSecondary" style={styles.status}>
+                {items.length > 0
+                  ? 'Inga träffar. Prova att ändra sökningen eller rensa filtren.'
+                  : 'Inget att visa ännu.'}
+              </ThemedText>
+            )
+          }
+        />
+      </View>
 
       <FilterSheet
         visible={sheet === 'filter'}
@@ -136,22 +159,54 @@ export default function ListScreen() {
         options={options}
         resultCount={filtered.length}
       />
-      <SortSheet visible={sheet === 'sort'} onClose={() => setSheet(null)} value={sort} onChange={setSort} />
+
+      <SortSheet
+        visible={sheet === 'sort'}
+        onClose={() => setSheet(null)}
+        value={sort}
+        onChange={setSort}
+      />
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  list: { flex: 1, alignSelf: 'stretch' },
+  container: {
+    flex: 1,
+    alignSelf: 'stretch',
+  },
+  list: {
+    flex: 1,
+  },
   content: {
     paddingVertical: Spacing.three,
-    paddingHorizontal: Spacing.half, // plats för kortens skugga
-	gap: Spacing.two,
+    paddingHorizontal: Spacing.half,
+    gap: Spacing.two,
   },
-  header: { gap: Spacing.two, marginBottom: Spacing.two },
-  buttons: { flexDirection: 'row', gap: Spacing.two },
-  separator: { height: Spacing.two },
-  sectionTitle: { marginTop: Spacing.three, marginBottom: Spacing.two },
-  status: { textAlign: 'center', marginTop: Spacing.four },
-  error: { color: Colors.light.orange },
+  header: {
+    gap: Spacing.two,
+    paddingTop: Spacing.three,
+    paddingHorizontal: Spacing.half,
+    paddingBottom: Spacing.two,
+    backgroundColor: Colors.light.background,
+    zIndex: 1,
+  },
+  buttons: {
+    flexDirection: 'row',
+    gap: Spacing.two,
+  },
+  separator: {
+    height: Spacing.two,
+  },
+  sectionTitle: {
+    marginTop: Spacing.three,
+    marginBottom: Spacing.two,
+  },
+  status: {
+    textAlign: 'center',
+    marginTop: Spacing.four,
+  },
+  error: {
+    color: Colors.light.orange,
+  },
 });

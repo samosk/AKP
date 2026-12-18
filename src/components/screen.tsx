@@ -38,6 +38,7 @@ export function Screen({ children, scroll = false, back = false, headerTitle }: 
             style={styles.fill}
             contentContainerStyle={[styles.gutter, contentStyle, styles.scrollContent]}
             keyboardShouldPersistTaps="handled"
+            showsVerticalScrollIndicator={false}
           >
             {children}
           </ScrollView>
