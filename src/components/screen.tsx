@@ -20,23 +20,29 @@ export function Screen({ children, scroll = false, back = false, headerTitle }: 
 
   return (
     <ThemedView style={styles.container}>
-      <SafeAreaView style={styles.safeArea}>
-        <AppHeader
-          showBackButton={!!back}
-          title={headerTitle}
-          label={typeof back === 'string' ? back : undefined}
-        />
+      <SafeAreaView edges={['top', 'left', 'right']} style={styles.safeArea}>
+        <View style={styles.gutter}>
+          <AppHeader
+            showBackButton={!!back}
+            title={headerTitle}
+            label={typeof back === 'string' ? back : undefined}
+          />
+        </View>
 
         {scroll ? (
+          // The side padding lives INSIDE the scroll view (contentContainerStyle), so the
+          // scroll view itself spans the full width. A scroll view clips whatever is drawn
+          // outside its bounds, which cut off the side shadows of cards when it sat
+          // inside a padded parent.
           <ScrollView
             style={styles.fill}
-            contentContainerStyle={[contentStyle, styles.scrollContent]}
+            contentContainerStyle={[styles.gutter, contentStyle, styles.scrollContent]}
             keyboardShouldPersistTaps="handled"
           >
             {children}
           </ScrollView>
         ) : (
-          <View style={[styles.fill, contentStyle]}>{children}</View>
+          <View style={[styles.fill, styles.gutter, contentStyle]}>{children}</View>
         )}
       </SafeAreaView>
     </ThemedView>
@@ -49,11 +55,12 @@ const styles = StyleSheet.create({
     flex: 1,
     width: '100%',
     maxWidth: MaxContentWidth,
-    paddingHorizontal: Spacing.three,
   },
+  // Side padding, applied per section instead of on the whole safe area
+  gutter: { paddingHorizontal: Spacing.three },
   fill: { flex: 1 },
   // Innehållet börjar uppifrån och fyller bredden, som i Figma
-  content: { gap: Spacing.three, paddingTop: Spacing.three },
+  content: { gap: Spacing.two, paddingTop: Spacing.two },
   contentBelowBack: { paddingTop: Spacing.two },
-  scrollContent: { flexGrow: 1, paddingBottom: Spacing.five },
+  scrollContent: { flexGrow: 1, paddingBottom: Spacing.two },
 });
