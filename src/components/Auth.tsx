@@ -37,7 +37,7 @@ export default function Auth({ mode }: Props) {
       email: email.trim(),
       password,
       // read by the handle_new_user() trigger to fill profiles.username
-      options: { data: { username: username.trim() } },
+      options: { data: { username: username.trim(), onboarded: false } },
     })
 
     if (error) {
